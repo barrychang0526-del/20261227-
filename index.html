@@ -1,0 +1,106 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>淡水町｜三廟尋印</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#273e39;background:#b7e1da;font:16px/1.65 Arial,sans-serif;overflow:hidden}canvas,section{position:fixed;inset:0;touch-action:none}button{cursor:pointer;border:none;border-radius:12px;background:#fff7df;color:#253d39;font:bold 15px Arial;padding:12px 17px;box-shadow:0 3px 0 #43281340;touch-action:manipulation}button:hover{filter:brightness(.95)}button:active{transform:translateY(2px)}[hidden]{display:none!important}h1,h2,.serif{font-family:serif}#intro{display:flex;align-items:center;padding:6vw;background:linear-gradient(90deg,#fff4d9 1%,#fff4d9f5 25%,#fff4d900 58%);overflow:auto;touch-action:pan-y}article{width:min(365px,39vw);margin:auto 0}h1{font-size:clamp(50px,7vw,105px);line-height:1.18;letter-spacing:.04em;margin:20px 0 10px;white-space:nowrap}em{font: bold .22em serif;writing-mode:vertical-rl;letter-spacing:.12em;padding:8px 5px;background:#ad3723;color:#fff3ce;border:3px double;border-radius:6px;transform:rotate(6deg);margin-left:.2em}small{color:#a63c24;font-weight:800;letter-spacing:.14em}p{margin:14px 0}.primary{background:#b63721;color:#fff6de;padding:14px 26px;box-shadow:0 4px #7b281b;font-size:17px}#intro .primary{margin:10px 0 16px;width:92%;letter-spacing:.18em}#intro b{font-size:23px;letter-spacing:.45em;color:#963421}footer{font-size:13px;font-weight:600}
+#hud{pointer-events:none}#hud button,#stick{pointer-events:auto}nav,aside,#route,#status,#stick,.tag{position:absolute}nav,aside{top:14px;display:flex;gap:6px}nav{left:14px;background:#183f3aec;color:white;border:1px solid #ffdc98;border-radius:15px;padding:10px 16px;align-items:center}#points{color:#ffda84}aside{right:14px}aside button{padding:11px}#route,#status{left:50%;transform:translateX(-50%);white-space:nowrap;display:flex;gap:6px;bottom:18px}#status{bottom:78px;background:#153832dd;border-radius:30px;color:white;padding:6px 16px;font-size:14px}.tag{transform:translate(-50%,-100%);background:#ad3723;color:white;border:2px solid #ffe7a1;border-radius:30px;padding:5px 12px;font-size:14px;white-space:nowrap}.done{background:#246355;color:white}#stick{bottom:26px;left:24px;width:104px;height:104px;background:#14342f55;border:2px solid #fff9;border-radius:50%;display:grid;place-items:center;touch-action:none}#knob{width:44px;height:44px;background:#fff2cb;border:3px solid white;box-shadow:0 3px 12px #0004;border-radius:50%}
+#modal{background:#142d3166;display:grid;place-items:center;touch-action:pan-y}main{width:min(490px,94vw);max-height:92dvh;overflow:auto;background:#fff6df;border:5px double #c3975e;border-radius:24px;padding:24px;box-shadow:0 18px 64px #20141150;animation:pop .3s}h2{margin:10px 0 16px;font-size:24px;line-height:1.45}main button{margin:5px 0}main .ans{background:#fffdf5;border:1px solid #d4bf99;text-align:left;display:block;width:100%}.ans:hover{border-color:#a33e26}.good,.bad,#help{padding:12px;border-radius:14px;margin:12px 0}.good{background:#ffdfa0;color:#804216;animation:pop .38s}.bad{background:#fbd5c7;color:#9c2515;animation:shake .3s}#help{background:#d5e8d8}svg{float:left;width:62px;margin-right:10px;animation:pop .5s}details{padding:10px 0}summary{cursor:pointer;font-weight:bold}@keyframes pop{from{transform:scale(.8);opacity:.4}}@keyframes shake{25%{transform:translateX(7px)}75%{transform:translateX(-7px)}}
+@media(max-width:760px){nav{top:8px;left:7px;font-size:13px;padding:9px}aside{top:8px;right:7px;gap:3px}aside button{padding:10px 8px;font-size:13px}#route{right:12px;left:auto;transform:none;flex-direction:column;bottom:18px}#route button{font-size:13px;padding:9px 12px}#status{bottom:158px;font-size:12px}#stick{left:14px}main{padding:16px}h2{font-size:20px}.tag{font-size:12px;padding:5px 8px}}
+@media(max-aspect-ratio:1/1){#intro{align-items:end;padding:5vw 7vw;background:linear-gradient(0deg,#fff4d9 28%,#fff4d9ee 40%,transparent 60%)}article{width:100%;margin:auto 0 0}h1{font-size:56px;margin:5px 0;display:inline-block}#intro b{font-size:18px;letter-spacing:.12em;margin-left:9px}small{display:block}#intro p{margin:5px 0;font-size:15px}#intro .primary{width:100%}footer{text-align:center}}
+@media(max-height:540px){#intro{padding:16px 4vw}h1{margin:2px 0;font-size:44px}#intro p{font-size:13px;margin:3px 0}#intro b{font-size:17px}#intro .primary{padding:9px;margin:6px 0}#status{display:none}}
+#status{pointer-events:none}#tags button{font-size:13px}.fade{animation:door .75s ease-out}@keyframes door{from{opacity:.05}to{opacity:1}}body{background:#2c1915}#intro{background-color:transparent}label{font-weight:bold;font-size:14px}
+@media(max-width:760px){#route{bottom:12px}#status{bottom:156px;max-width:96vw;white-space:normal;text-align:center;width:max-content}nav{padding:9px 6px}aside button{padding:9px 6px}#tags button{font-size:12px}}
+#film{color:#fff9e3;background:linear-gradient(#170e0c88,transparent 20%,transparent 63%,#140906ed);border-block:4vh solid #1b100e;pointer-events:auto;text-align:center}#line{font:bold clamp(17px,2vw,26px)/1.6 serif;padding:0 5vw;text-shadow:0 2px 4px #160b04;margin:7px 0}#scene{color:#ffe192;font-weight:bold;letter-spacing:.23em;text-shadow:1px 1px 3px #000}#caption{position:absolute;bottom:4%;width:100%}#bar{position:absolute;bottom:0;height:3px;background:#f7c157}#call{position:absolute;top:19%;left:50%;transform:translateX(-50%);padding:8px 15px;border-radius:18px;background:#fff2d4;color:#843121;white-space:nowrap;font-weight:bold;box-shadow:0 3px 8px #45251155}#film button{background:#291712bb;color:white;border:1px solid #ffe1a580}
+#guideBtn{position:absolute;left:14px;top:75px;background:#194f47;color:#fff1c7;border:2px solid #eebc61;border-radius:25px}#guideBox,#help{display:flex;gap:15px;align-items:center}#guideBox{flex-direction:column;text-align:center}#bust,#mini{border-radius:50%;background:radial-gradient(#fff9cd,#f6ce77);box-shadow:0 0 0 3px #fff6d8,0 0 0 5px #c9903d;flex:none;width:156px;height:156px;margin:7px}#mini{width:98px;height:98px;margin:4px}#guidePortrait{position:static;width:100%;height:100%;display:block;animation:pop .38s}#actions{display:flex;gap:12px;justify-content:center;margin-top:18px}#actions button{font-size:15px;padding:12px}#hint{background:#215c50;color:white}#help{background:#e1ebd7;text-align:left;font-weight:600}#help small{letter-spacing:.04em}#guideBox h2{margin:5px 0 12px}
+@media(max-width:600px){#guideBtn{top:59px;left:9px;font-size:13px;padding:9px}#mini{width:72px;height:72px}#help{gap:9px;font-size:15px}#actions button{padding:10px}#bust{width:130px;height:130px}}
+#clockBtn{position:absolute;left:14px;top:132px;background:#263956ed;color:#ffe2a2;border:1px solid #f4cf81}#timeline{background:linear-gradient(#0b14285e,transparent 20%,transparent 70%,#160f1cc4);color:white;text-shadow:0 2px 6px #25151a}#filmTitle,#backDay{position:absolute;top:20px}#filmTitle{left:20px;font:bold 21px serif;letter-spacing:.12em}#backDay{right:18px;background:#19233ad9;color:white}#hours{position:absolute;bottom:5%;width:100%;text-align:center}#now{font:bold 20px serif;letter-spacing:.15em;margin-bottom:15px}#times{display:flex;gap:6px;justify-content:center}#times button{padding:12px 18px;font-size:15px}
+@media(max-width:650px){#clockBtn{left:9px;top:109px;padding:9px;font-size:12px}#filmTitle{font-size:15px;left:10px}#times{gap:4px}#times button{padding:12px 7px;font-size:13px}#backDay{top:12px;right:9px;font-size:13px}}
+#modal.withGuide{display:flex;align-items:center;justify-content:center;gap:1vw;padding:12px;overflow:auto;background:linear-gradient(0deg,#091f26ac,#16282760);backdrop-filter:blur(3px)}
+.withGuide #card{flex:none;width:min(47vw,472px);border:2px solid #e7b964;text-align:left}
+.withGuide #guideBox{display:block;text-align:left}
+.withGuide #guideBox h2{margin:8px 0 12px;font-size:28px}
+#actor{width:min(41vw,455px);flex:none;position:relative;align-self:center;display:flex;flex-direction:column;align-items:center}
+#actor #guidePortrait{width:min(40vw,54dvh,440px);height:auto;aspect-ratio:1;filter:drop-shadow(0 16px 12px #18170962);animation:humanEnter .45s both;touch-action:pan-y}
+#actor:after{content:"";position:absolute;bottom:8%;width:62%;height:10%;border-radius:100%;background:#20100970;filter:blur(9px);z-index:-1}
+#actor{isolation:isolate}
+#voice{max-width:95%;position:relative;background:#fff8e6;padding:16px 24px;color:#203f38;border-radius:25px;font-size:19px;font-weight:700;box-shadow:0 7px 18px #291d1438;animation:talkIn .35s .45s both}
+#voice small{display:block;color:#a03721;font-size:14px;margin-bottom:3px}
+#voice:after{content:"";position:absolute;bottom:-14px;left:45%;border:8px solid transparent;border-top:12px solid #fff8e6;border-left:11px solid #fff8e6}
+#actor i{position:absolute;color:#ffe19b;text-shadow:0 0 14px #ffc044;font-size:34px;left:8%;top:48%;animation:shine 1.8s infinite alternate}
+#actor i:last-child{left:85%;top:69%;animation-delay:-1.2s;font-size:24px}
+@keyframes shine{from{transform:scale(.4) rotate(-20deg);opacity:.5}to{transform:scale(1.12) rotate(25deg)}}
+@keyframes leap{0%{transform:translateY(85%) scale(.35);opacity:0}55%{transform:translateY(-6%) scale(1.05);opacity:1}80%{transform:translateY(2%) scale(.98)}100%{transform:none}}
+@keyframes talkIn{from{transform:translateY(15px) scale(.7);opacity:0}to{transform:none;opacity:1}}
+@media(max-width:720px) and (orientation:portrait){
+ #modal.withGuide{flex-direction:column;gap:4px;justify-content:safe center;padding:8px}
+ .withGuide #card{width:min(95vw,480px);padding:15px;max-height:none;overflow:visible}
+ .withGuide #card h2{font-size:19px;margin:7px 0}
+ .withGuide #answers button{padding:10px 13px}
+ #actor{width:96vw;flex-direction:row-reverse;justify-content:center}
+ #actor #guidePortrait{width:min(46vw,25dvh);flex:none}
+ #actor:after{left:7%;width:33%}
+ #voice{padding:12px;font-size:16px;max-width:51vw;border-radius:16px}
+ #voice small{font-size:12px;letter-spacing:.03em}
+ #voice:after{left:-11px;bottom:36%;transform:rotate(45deg)}
+ #actor i{left:3%;top:15%}#actor i:last-child{left:39%;top:67%}
+}
+@media(max-height:490px) and (orientation:landscape){#voice{font-size:14px;padding:9px 13px}#actor #guidePortrait{width:49dvh}.withGuide #card{padding:14px}.withGuide #card h2{font-size:18px;margin:5px 0}.withGuide #answers button{padding:7px}}
+@media(prefers-reduced-motion:reduce){#actor #guidePortrait,#voice,#actor i{animation:none}}
+@media(max-width:520px){#intro b{display:block;margin:0;letter-spacing:.3em}#intro h1{font-size:48px}#intro article{padding-bottom:env(safe-area-inset-bottom)}} #resolution{position:absolute;left:14px;top:190px;padding:10px 14px;background:#fff2d4;color:#285146;border:1px solid #e8b35e}
+@media(max-width:650px){#resolution{left:9px;top:158px;font-size:13px;padding:8px}}
+@media(max-height:490px){#resolution{left:auto;right:12px;top:60px}}
+#playmat{margin:18px auto 10px;display:grid;gap:5px;justify-content:center}
+#playmat button{padding:0;margin:0;display:grid;place-items:center;transition:background .18s,transform .2s}
+#playmat.bay{grid-template-columns:repeat(4,min(15vw,60px))}
+.bay button{aspect-ratio:1;background:#6cb9bb;font-size:20px;color:#fcf3d9}
+.bay button.near{background:#157573}.bay button.rock{background:#3e525a;color:#b6c6bd}.bay button.port{background:#b7371e;font-size:14px}
+#playmat.drums{grid-template-columns:repeat(3,min(23vw,94px));padding:20px 0;gap:12px}
+.drums button{aspect-ratio:1;border-radius:50%;background:#ffe4af;color:#812f26;font:bold 30px serif;border:6px solid #b52f1c;outline:2px dotted #ffbe57;outline-offset:-5px;box-shadow:0 9px #762621}
+.drums button.lit{background:#ff9c19;color:white;transform:translateY(6px);box-shadow:0 3px #762621}
+#playmat.lotus{grid-template-columns:repeat(2,min(24vw,104px));gap:3px}
+.lotus button{background:#134e48;border-radius:5px;overflow:hidden}.lotus svg{transition:transform .21s}
+#tools{display:flex;gap:7px;justify-content:center;flex-wrap:wrap}
+#tools button{padding:11px}#msg{text-align:center;color:#a13821;font-weight:bold;margin:13px auto;min-height:25px}
+#paradeBtn{position:absolute;right:14px;top:75px;background:#9b241c;color:#fff5da;border:2px solid #ffc45f;box-shadow:0 3px 0 #61211f}
+@media(max-width:760px){#paradeBtn{right:9px;top:59px;padding:9px 12px;font-size:13px}}
+@media(max-height:490px){#paradeBtn{top:112px}}
+#historyBtn{position:absolute;right:14px;top:135px;color:#fff4d6;background:#276558;border:1px solid #f6d087}
+#historyList{margin:10px 0}#historyList>div{display:flex;gap:7px}#historyList button{margin:3px 0;padding:9px 10px}#historyList button:first-child{flex:1;text-align:left;background:#235449;color:#fff9dc}
+#memory{padding:8px;background:#fffef5;transform:rotate(-.6deg);box-shadow:0 2px 8px #5f341733;font-size:13px}
+#memory img{display:block;width:100%;height:clamp(110px,27vh,300px);object-fit:contain;background:#e2d4b9}
+#memory a{display:block;color:#296256}#out{display:flex;gap:6px;flex-wrap:wrap}#out button{padding:11px;font-size:14px}
+@media(max-width:760px){#historyBtn{right:9px;top:110px;padding:9px;font-size:13px}}
+@media(max-height:490px){#historyBtn{top:168px}}
+.memoryPin{position:absolute;transform:translate(-50%,-100%);padding:6px 10px;background:#154e48;color:#fff2c3;border:1px solid #ffd577;font-size:13px;white-space:nowrap}
+.memoryPin:active{transform:translate(-50%,-100%)}
+@media(max-width:720px){.memoryPin{font-size:11px;padding:5px 7px}#modal.withGuide:has(#memory){justify-content:safe center;overflow-y:auto}#modal.withGuide:has(#memory) #guidePortrait{width:min(37vw,17vh)}#memory img{height:21vh}#memory{font-size:12px}#card:has(#memory) p{margin:7px 0;font-size:15px}#out button{padding:8px 10px}}
+@keyframes humanEnter{from{transform:translateX(-20px);opacity:.1}to{transform:none;opacity:1}}
+#actor #guidePortrait{filter:drop-shadow(0 12px 16px #18170945)} #actor:after{display:none}
+#memory{transform:none;border:1px solid #decba2;border-radius:9px;margin:8px 0 12px}
+#photoFrame{overflow:hidden;border-radius:5px;background:#e8e0d0}
+#photoFrame img{height:clamp(128px,31vh,340px);width:100%;object-fit:contain}
+#photoSwitch{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:7px 0}
+#photoSwitch:empty{display:none}#photoSwitch button{font-size:13px;padding:7px 10px}
+#photoCaption{font-weight:bold;color:#26453b;padding:7px 2px 4px}
+#photoCredit{font-size:12px;color:#514f45;line-height:1.4;overflow-wrap:anywhere}
+#photoCredit a{display:inline-block;margin-right:9px;text-decoration:underline;font-weight:600}
+.museumLink a{color:#296256}
+@media(max-width:720px){#photoFrame img{height:clamp(120px,24dvh,235px)}#photoSwitch button{padding:6px 10px}#photoCredit{font-size:12px}}
+#paradeNext{position:absolute;bottom:max(22px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);white-space:nowrap;background:#8e3023;color:#fff7df;border:2px solid #f4cd80;box-shadow:0 3px 0 #542e25;font-size:15px;padding:11px 15px;z-index:12}
+</style>
+<body><section id="intro"><article><small>滬尾風物誌　／　老街篇</small><h1>淡水町<em>民俗</em></h1><b class="serif">三廟尋印</b><p>一艘船，一本空白的集印冊。這個端午，跟著阿澤穿過市場和廟埕，跟在地導覽員阿晴探索三廟、收集文化印章。</p><p>三廟各兩題，共六題；走近提問者即可開始挑戰。</p><button class="primary" id="start" disabled>請在 Safari 開啟遊戲網址</button><div id="why" role="status"></div><footer>國小五、六年級　・　淡水廟宇文化</footer></article></section>
+<section id="hud" hidden><nav><span id="points"></span></nav><aside><button id="sound">音效開</button><button id="zoom">全景</button><button id="book">手冊</button></aside><div id="call" hidden></div><div id="tags"></div><div id="status"></div><div id="route"></div><div id="stick"><div id="knob"></div></div></section>
+<section id="modal" hidden><main id="card"></main></section>
+<section hidden id="film"><aside><button id="pause">暫停</button><button id="skip">跳過故事 ›</button></aside><div id="caption"><div id="scene"></div><div id="line"></div></div><div id="bar"></div></section><script>
+const launch=document.getElementById('start')
+launch.textContent='載入老街中…'
+function reportLaunch(msg){
+ launch.textContent='重新載入'
+ launch.disabled=false
+ launch.onclick=()=>location.reload()
+ document.getElementById('why').textContent=msg
+}
+window.addEventListener('error',e=>{
+ if(e.target instanceof HTMLScriptElement)reportLaunch('遊戲檔案未下載完成，請檢查網路。')
+ else if(e.message)reportLaunch(/webgl|context/i.test(e.message)?'無法啟動 3D 畫面。請用 Safari 開啟網址，關閉其他分頁後再試。':'遊戲啟動失敗，請重新載入。')
+},true)
+document.addEventListener('webglcontextlost',()=>reportLaunch('3D 畫面中斷，請重新載入。'),true)
+</script><script src="three.js"></script><script src="bank.js"></script><script src="town.js?v=15"></script></body></html>
