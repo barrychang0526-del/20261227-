@@ -1383,7 +1383,7 @@ function update(){
 }
 $('start').onclick=()=>{try{ctx=new (window.AudioContext||window.webkitAudioContext)();startSong()}catch{}$('intro').hidden=true;P.set(-20,0,4);playStory()}
 $('zoom').onclick=()=>{cancelTrip();goal=-1;if(room<0){if(wide){wide=false;streetView=true}else if(streetView){streetView=false}else wide=true}else detail=!detail;lookYaw=lookPitch=0;update()}
-$('book').onclick=()=>panel('<small>阿晴的集印冊</small><h2>老街三廟尋印</h2>福佑宮右方可沿石階登上重建街，點「古蹟探索」可帶路至18站。此圖為教學縮景，非實際地圖。按「日夜」觀看縮時，選擇時段後按「套用」可固定光線。「自動」會讓日夜循環。從兩側巷道繞過市集，走到碼頭再由中央小巷折返。點左側畫質鍵切換清晰與省電；右上「全景／街景／俯視」可切換三種視角。「視角」可選自動、第一人稱或俯視；自動模式在狹窄巷道切換，第一人稱會平滑跟隨行走方向自動轉彎，停止時可拖曳環視。靠近三位街坊即自動抽出兩題；第一題可選玩引船、打鼓或拼蓮花，練習不加扣分。靠近攤販聽叫賣，按「看遶境」切換觀看舞龍、雙獅、神將、神轎、神童與花車，各隊伍都有自己的行進動作。按「回到角色」繼續走動。跟著神轎聽北管風格的嗩吶與鑼鼓。走近隊伍會聽得更清楚。<p>用方向鍵、WASD 或搖桿移動。沿街走到廟前，往門內走。也能直接點廟名。進殿後，按近看觀察神龕，按殿內導覽讀故事。<p>每廟 '+QUESTIONS_PER_TEMPLE+' 題，每題 100 分。集滿三章且達 '+limit()+' 分就通關。走路時按 H 可叫阿晴帶路。答題時按 H 會出現線索，等 12 秒也會自動提示。</p>'+places.map((n,i)=>(done.includes(i)?'✓ ':'○ ')+n+' · '+gods[i]).join('<br>')+review()+'<p><button onclick="roam()">繼續</button> '+(room<0?'<button onclick="playStory()">重看動畫</button> ':'')+restart+'</p>')
+$('book').onclick=()=>panel('<small>阿晴的集印冊</small><h2>老街三廟尋印</h2>福佑宮右方可沿石階登上重建街，點「古蹟探索」可帶路至18站。此圖為教學縮景，非實際地圖。按「日夜」觀看縮時，選擇時段後按「套用」可固定光線。「自動」會讓日夜循環。從兩側巷道繞過市集，走到碼頭再由中央小巷折返。點左側畫質鍵切換清晰與省電；右上「全景／街景／俯視」可切換三種視角。「視角」可選自動、第一人稱或俯視；自動模式在狹窄巷道切換，第一人稱以前後鍵行走、左右鍵平滑轉向，可同時按鍵邊走邊轉彎，也可拖曳環視。靠近三位街坊即自動抽出兩題；第一題可選玩引船、打鼓或拼蓮花，練習不加扣分。靠近攤販聽叫賣，按「看遶境」切換觀看舞龍、雙獅、神將、神轎、神童與花車，各隊伍都有自己的行進動作。按「回到角色」繼續走動。跟著神轎聽北管風格的嗩吶與鑼鼓。走近隊伍會聽得更清楚。<p>用方向鍵、WASD 或搖桿移動。沿街走到廟前，往門內走。也能直接點廟名。進殿後，按近看觀察神龕，按殿內導覽讀故事。<p>每廟 '+QUESTIONS_PER_TEMPLE+' 題，每題 100 分。集滿三章且達 '+limit()+' 分就通關。走路時按 H 可叫阿晴帶路。答題時按 H 會出現線索，等 12 秒也會自動提示。</p>'+places.map((n,i)=>(done.includes(i)?'✓ ':'○ ')+n+' · '+gods[i]).join('<br>')+review()+'<p><button onclick="roam()">繼續</button> '+(room<0?'<button onclick="playStory()">重看動畫</button> ':'')+restart+'</p>')
 function build(){
  done.push(idx);update()
  if(done.length<3){roam();return}
@@ -1404,7 +1404,8 @@ function move(t,dt){
  else if(stopAt>=0){let i=stopAt;if(Math.hypot(views[i][1]-P.x,views[i][2]-P.z)<1.8)story(i);else{cancelTrip();update()}return}
  else z=-1
  }}
- // First-person movement uses stable world directions, independent of camera yaw.
+ const manualEye=room<0&&eyeMode&&goal<0&&stopAt<0;
+ if(manualEye){const turn=Math.max(-1,Math.min(1,x)),forward=Math.max(-1,Math.min(1,-z));eyeTurnSpeed+=(turn*1.9-eyeTurnSpeed)*(1-Math.exp(-9*dt));eyeYaw-=eyeTurnSpeed*dt;const speed=forward*.62;x=-sin(eyeYaw)*speed;z=-cos(eyeYaw)*speed;if(Math.abs(forward)>.08)eyePitch*=Math.exp(-2*dt);}else eyeTurnSpeed=0;
  let r=Math.hypot(x,z);hero.walk(t,r>.02)
  if(r>.02){
  let step=Math.min(r,dt*(room<0?6.5:3.5))/r;hero.rotation.y+=Math.atan2(sin(Math.atan2(x,z)-hero.rotation.y),cos(Math.atan2(x,z)-hero.rotation.y))*Math.min(1,dt*15)
@@ -1412,7 +1413,7 @@ function move(t,dt){
  if(room<0){
  const oldX=P.x,oldZ=P.z;
  streetMove(nx,nz,z);
- if(room<0&&eyeMode){const dx=P.x-oldX,dz=P.z-oldZ; if(Math.hypot(dx,dz)>0.0001){const target=Math.atan2(-dx,-dz);eyeYaw+=Math.atan2(sin(target-eyeYaw),cos(target-eyeYaw))*(1-Math.exp(-12*dt));eyePitch*=Math.exp(-5*dt);}}
+ if(room<0&&eyeMode&&!manualEye){const dx=P.x-oldX,dz=P.z-oldZ; if(Math.hypot(dx,dz)>0.0001){const target=Math.atan2(-dx,-dz);eyeYaw+=Math.atan2(sin(target-eyeYaw),cos(target-eyeYaw))*(1-Math.exp(-4*dt));eyePitch*=Math.exp(-2*dt);}}
  }else{
  P.x=Math.max(-2.63,Math.min(2.63,nx));P.z=Math.max(.84,nz)
  if(P.z>depth[room]+.8){switchPlace(-1);return}
@@ -1545,7 +1546,7 @@ for(const [i,n] of ['清晨','正午','黃昏','月夜','自動'].entries()){
 }
 button('times','套用',()=>{hour=tween?tween.to:previewHour;returnDay(false)}).className='primary'
 const scenic=new T.PerspectiveCamera(51,1,.08,160)
-const eyeCam=new T.PerspectiveCamera(68,1,.06,160);let eyeMode=false,eyePolicy=0,eyeYaw=0,eyePitch=0;
+const eyeCam=new T.PerspectiveCamera(68,1,.06,160);let eyeMode=false,eyePolicy=0,eyeYaw=0,eyePitch=0,eyeTurnSpeed=0;
 function narrowStreet(){let blocked=0;const radius=eyeMode?2.8:2.2;for(let i=0;i<8;i++){let a=i*pi/4;if(!canWalk(P.x+radius*sin(a),P.z+radius*cos(a)))blocked++}return blocked>=(eyeMode?2:3)}
 const eyeBtn=button('hud','視角：自動',()=>{eyePolicy=(eyePolicy+1)%3;eyeBtn.textContent=['視角：自動','視角：第一人稱','視角：俯視'][eyePolicy];if(eyePolicy===1){wide=false;streetView=false}});
 const skyDome=new T.Mesh(new T.SphereGeometry(110,40,20),new T.ShaderMaterial({
@@ -1705,7 +1706,7 @@ function frame(ms){
  hosts[room].walk(t,false)
  }
  const nextEye=room<0&&!home&&!watching&&!showDay&&!wide&&mode!=='film'&&(eyePolicy===1||(eyePolicy===0&&narrowStreet()));
- if(nextEye&&!eyeMode){eyeYaw=hero.rotation.y+pi;eyePitch=0}eyeMode=nextEye;eyeBtn.hidden=room>=0||watching||showDay;
+ if(nextEye&&!eyeMode){eyeYaw=pi-hero.rotation.y;eyePitch=0;eyeTurnSpeed=0}eyeMode=nextEye;eyeBtn.hidden=room>=0||watching||showDay;
  if(eyeMode){eyeCam.aspect=ratio;eyeCam.fov=mobile?78:68;eyeCam.updateProjectionMatrix();eyeCam.position.set(P.x,P.y+1.65,P.z);eyeCam.lookAt(P.x-sin(eyeYaw)*6,P.y+1.65+Math.tan(eyePitch)*6,P.z-cos(eyeYaw)*6);cam=eyeCam}
  hero.visible=!home&&room<0&&!watching&&!eyeMode;guideHuman.visible=!home&&!watching&&(mode!=='film'||movieTime>=15);cam.updateMatrixWorld();plotStops(cam)
  Array.from($('tags').children).forEach((e,i)=>{
