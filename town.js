@@ -1346,19 +1346,33 @@ function story(i,visit=true){
 // Dynamic street colliders, kept separate from static route planning.
 function streetBodies(){
  const list=[];
- const add=(g,r,dx=0,dz=0,parent=null)=>{if(!g||!g.visible)return;const p=parent||g;const yaw=p.rotation.y;const x=p.position.x+dx*cos(yaw)+dz*sin(yaw),z=p.position.z-dx*sin(yaw)+dz*cos(yaw);if(abs(p.position.y-P.y)<1.4)list.push({x,z,r:r+.30})};
- people.forEach(g=>add(g,.53));heritageActors.forEach(g=>add(g,.53));vendors.forEach(g=>add(g,.55));add(dog,.35);
+ const add=(g,r,dx=0,dz=0,parent=null)=>{if(!g||!g.visible)return;const p=parent||g;const yaw=p.rotation.y;const x=p.position.x+dx*cos(yaw)+dz*sin(yaw),z=p.position.z-dx*sin(yaw)+dz*cos(yaw);if(abs(p.position.y-P.y)<1.4)list.push({x,z,r:r+.48})};
+ people.forEach(g=>add(g,.78));heritageActors.forEach(g=>add(g,.78));vendors.forEach(g=>add(g,.55));add(dog,.35);
  leaders.forEach(({base,flag})=>{add(base,.92);add(flag,.55)});
- add(pearlCarrier,.55);dragonSupport.forEach(({bearer})=>add(bearer,.53));
+ add(pearlCarrier,.75);add(dragonHead,1.1);dragonSupport.forEach(({bearer})=>add(bearer,.53));
  lions.forEach(({base})=>{add(base,.85,0,.55);add(base,.85,0,-.55)});
  spiritChildren.forEach(({base})=>add(base,.72));
- flowerFloats.forEach(({base})=>{for(let z of [-1.4,0,1.4])add(base,1.05,0,z)});
- for(let z of [-2.2,-1.1,0,1.1,2.2])add(procession,1.05,0,z);
+ flowerFloats.forEach(({base})=>{for(let z of [-1.5,-.75,0,.75,1.5])add(base,1.32,0,z)});
+ for(let z of [-2.6,-1.3,0,1.3,2.6])add(procession,1.28,0,z);
  marchers.forEach(g=>add(g,.52,g.position.x,g.position.z,procession));
  return list;
 }
 function bodyClear(x,z,bodies){
  return bodies.every(b=>{const d=Math.hypot(x-b.x,z-b.z);return d>=b.r||d>Math.hypot(P.x-b.x,P.z-b.z)+.0001});
+}
+// Resolve moving actors entering the player, including while standing still.
+function resolveStreetOverlap(){
+ const bodies=streetBodies();
+ const clear=(x,z)=>canWalk(x,z)&&bodies.every(b=>Math.hypot(x-b.x,z-b.z)>=b.r);
+ if(clear(P.x,P.z))return;
+ const ox=P.x,oz=P.z;
+ // Prefer the closest free position, respecting the existing street boundaries.
+ for(let radius=.12;radius<=5;radius+=.12){
+  for(let i=0;i<32;i++){
+   const a=i*pi/16,x=ox+radius*cos(a),z=oz+radius*sin(a);
+   if(clear(x,z)){P.x=x;P.z=z;P.y=altitude(z);return}
+  }
+ }
 }
 function streetMove(nx,nz,z){
  const bodies=streetBodies();
@@ -1720,6 +1734,7 @@ function frame(ms){
  m.rotation.y=cos(v)>0?pi/2:-pi/2
  }
  dog.position.copy(people[0].position);dog.position.z+=.8;dog.position.y=abs(sin(t*9))*.06;dog.rotation.y=people[0].rotation.y
+ if(mode==='walk'&&!watching){const px=P.x,pz=P.z,py=P.y;resolveStreetOverlap();if(!wide){C.position.x+=P.x-px;C.position.z+=P.z-pz;C.position.y+=P.y-py;}}
  }else{
  cam=insideCam;cam.aspect=ratio;cam.fov=mobile?72:55;cam.updateProjectionMatrix()
  cam.position.set(detail?0:P.x,detail?3.1:2.1,detail?(mobile?4.5:3.7):P.z+.38)
