@@ -1381,7 +1381,7 @@ function update(){
 }
 $('start').onclick=()=>{try{ctx=new (window.AudioContext||window.webkitAudioContext)();startSong()}catch{}$('intro').hidden=true;P.set(-20,0,4);playStory()}
 $('zoom').onclick=()=>{cancelTrip();goal=-1;if(room<0){if(wide){wide=false;streetView=true}else if(streetView){streetView=false}else wide=true}else detail=!detail;lookYaw=lookPitch=0;update()}
-$('book').onclick=()=>panel('<small>阿晴的集印冊</small><h2>老街三廟尋印</h2>福佑宮右方可沿石階登上重建街，點「古蹟探索」可帶路至18站。此圖為教學縮景，非實際地圖。按「日夜」觀看縮時，選擇時段後按「套用」可固定光線。「自動」會讓日夜循環。從兩側巷道繞過市集，走到碼頭再由中央小巷折返。點左側畫質鍵切換清晰與省電；右上「全景／街景／俯視」可切換三種視角。靠近三位街坊即自動抽出兩題；第一題可選玩引船、打鼓或拼蓮花，練習不加扣分。靠近攤販聽叫賣，按「看遶境」切換觀看舞龍、雙獅、神將、神轎、神童與花車，各隊伍都有自己的行進動作。按「回到角色」繼續走動。跟著神轎聽北管風格的嗩吶與鑼鼓。走近隊伍會聽得更清楚。<p>用方向鍵、WASD 或搖桿移動。沿街走到廟前，往門內走。也能直接點廟名。進殿後，按近看觀察神龕，按殿內導覽讀故事。<p>每廟 '+QUESTIONS_PER_TEMPLE+' 題，每題 100 分。集滿三章且達 '+limit()+' 分就通關。走路時按 H 可叫阿晴帶路。答題時按 H 會出現線索，等 12 秒也會自動提示。</p>'+places.map((n,i)=>(done.includes(i)?'✓ ':'○ ')+n+' · '+gods[i]).join('<br>')+review()+'<p><button onclick="roam()">繼續</button> '+(room<0?'<button onclick="playStory()">重看動畫</button> ':'')+restart+'</p>')
+$('book').onclick=()=>panel('<small>阿晴的集印冊</small><h2>老街三廟尋印</h2>福佑宮右方可沿石階登上重建街，點「古蹟探索」可帶路至18站。此圖為教學縮景，非實際地圖。按「日夜」觀看縮時，選擇時段後按「套用」可固定光線。「自動」會讓日夜循環。從兩側巷道繞過市集，走到碼頭再由中央小巷折返。點左側畫質鍵切換清晰與省電；右上「全景／街景／俯視」可切換三種視角。「視角」可選自動、第一人稱或俯視；自動模式在狹窄巷道切換，第一人稱可拖曳環視。靠近三位街坊即自動抽出兩題；第一題可選玩引船、打鼓或拼蓮花，練習不加扣分。靠近攤販聽叫賣，按「看遶境」切換觀看舞龍、雙獅、神將、神轎、神童與花車，各隊伍都有自己的行進動作。按「回到角色」繼續走動。跟著神轎聽北管風格的嗩吶與鑼鼓。走近隊伍會聽得更清楚。<p>用方向鍵、WASD 或搖桿移動。沿街走到廟前，往門內走。也能直接點廟名。進殿後，按近看觀察神龕，按殿內導覽讀故事。<p>每廟 '+QUESTIONS_PER_TEMPLE+' 題，每題 100 分。集滿三章且達 '+limit()+' 分就通關。走路時按 H 可叫阿晴帶路。答題時按 H 會出現線索，等 12 秒也會自動提示。</p>'+places.map((n,i)=>(done.includes(i)?'✓ ':'○ ')+n+' · '+gods[i]).join('<br>')+review()+'<p><button onclick="roam()">繼續</button> '+(room<0?'<button onclick="playStory()">重看動畫</button> ':'')+restart+'</p>')
 function build(){
  done.push(idx);update()
  if(done.length<3){roam();return}
@@ -1389,7 +1389,7 @@ function build(){
  panel('<small>收齊三枚印章　／　'+score+' 分</small><h2>'+(win?'三廟尋印成功':'再走一趟老街')+'</h2>'+(win?'阿晴：「從河港的媽祖到市場裡的觀音，你把三座廟的故事都帶回來了！」':'阿晴：「還差 '+(limit()-score)+' 分。看看錯題，下一次換你當我的導覽員！」')+review()+'<p><button onclick="roam()">留在殿內</button> '+restart+'</p>')
 }
 view.onpointerdown=e=>{drag=e.clientX;dragY=e.clientY;view.setPointerCapture(e.pointerId)}
-view.onpointermove=e=>{if(view.hasPointerCapture(e.pointerId)){if(room<0){let max=streetView?1.35:.48;angle=Math.max(-max,Math.min(max,angle-(e.clientX-drag)*.006))}else{lookYaw=Math.max(-1.45,Math.min(1.45,lookYaw-(e.clientX-drag)*.008));lookPitch=Math.max(-.65,Math.min(.78,lookPitch+(e.clientY-dragY)*.006))}drag=e.clientX;dragY=e.clientY}}
+view.onpointermove=e=>{if(view.hasPointerCapture(e.pointerId)){if(room<0&&eyeMode){eyeYaw-=(e.clientX-drag)*.006;eyePitch=Math.max(-.65,Math.min(.65,eyePitch-(e.clientY-dragY)*.005))}else if(room<0){let max=streetView?1.35:.48;angle=Math.max(-max,Math.min(max,angle-(e.clientX-drag)*.006))}else{lookYaw=Math.max(-1.45,Math.min(1.45,lookYaw-(e.clientX-drag)*.008));lookPitch=Math.max(-.65,Math.min(.78,lookPitch+(e.clientY-dragY)*.006))}drag=e.clientX;dragY=e.clientY}}
 function move(t,dt){
  if(detail)return
  let k=(a,b)=>keys[a]||keys[b]||0,x=k('d','arrowright')-k('a','arrowleft')+jx,z=k('s','arrowdown')-k('w','arrowup')+jy
@@ -1402,6 +1402,7 @@ function move(t,dt){
  else if(stopAt>=0){let i=stopAt;if(Math.hypot(views[i][1]-P.x,views[i][2]-P.z)<1.8)story(i);else{cancelTrip();update()}return}
  else z=-1
  }}
+ if(room<0&&eyeMode&&goal<0&&stopAt<0){let a=x,b=z;x=a*cos(eyeYaw)+b*sin(eyeYaw);z=-a*sin(eyeYaw)+b*cos(eyeYaw)}
  let r=Math.hypot(x,z);hero.walk(t,r>.02)
  if(r>.02){
  let step=Math.min(r,dt*(room<0?6.5:3.5))/r;hero.rotation.y+=Math.atan2(sin(Math.atan2(x,z)-hero.rotation.y),cos(Math.atan2(x,z)-hero.rotation.y))*Math.min(1,dt*15)
@@ -1540,6 +1541,9 @@ for(const [i,n] of ['清晨','正午','黃昏','月夜','自動'].entries()){
 }
 button('times','套用',()=>{hour=tween?tween.to:previewHour;returnDay(false)}).className='primary'
 const scenic=new T.PerspectiveCamera(51,1,.08,160)
+const eyeCam=new T.PerspectiveCamera(68,1,.06,160);let eyeMode=false,eyePolicy=0,eyeYaw=0,eyePitch=0;
+function narrowStreet(){let blocked=0;for(let i=0;i<8;i++){let a=i*pi/4;if(!canWalk(P.x+2.2*sin(a),P.z+2.2*cos(a)))blocked++}return blocked>=3}
+const eyeBtn=button('hud','視角：自動',()=>{eyePolicy=(eyePolicy+1)%3;eyeBtn.textContent=['視角：自動','視角：第一人稱','視角：俯視'][eyePolicy];if(eyePolicy===1){wide=false;streetView=false}});
 const skyDome=new T.Mesh(new T.SphereGeometry(110,40,20),new T.ShaderMaterial({
  side:T.BackSide,depthWrite:false,uniforms:{topTint:{value:new T.Color()},lowTint:{value:new T.Color()},disc:{value:new T.Vector3()},night:{value:0}},
  vertexShader:'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -1582,7 +1586,7 @@ lampSites.forEach((p,i)=>{
  const {mat,pool}=glowSets[i%4],flare=new T.Sprite(mat);flare.position.copy(p);flare.position.z+=.26;flare.scale.setScalar(2.55);street.add(flare)
  const light=new T.Mesh(groundDisk,pool);light.position.set(p.x,altitude(p.z)+.055,p.z+.53);light.rotation.x=-pi/2;light.scale.setScalar(5.5);street.add(light)
 })
-R.shadowMap.enabled=!compact;R.shadowMap.type=T.PCFShadowMap
+R.shadowMap.enabled=false;R.shadowMap.type=T.PCFShadowMap
 sun.castShadow=!compact;sun.shadow.mapSize.set(innerWidth>720?1536:768,innerWidth>720?1536:768)
 Object.assign(sun.shadow.camera,{left:-40,right:40,top:41,bottom:-41,near:.1,far:190})
 sun.shadow.normalBias=.066;sun.shadow.bias=-.00055
@@ -1696,7 +1700,10 @@ function frame(ms){
  let look=detail?lookYaw*.5:lookYaw;cam.lookAt(cam.position.x+sin(look)*6,(detail?3.5:2.88)+lookPitch*5,cam.position.z-cos(look)*6)
  hosts[room].walk(t,false)
  }
- hero.visible=!home&&room<0&&!watching;guideHuman.visible=!home&&!watching&&(mode!=='film'||movieTime>=15);cam.updateMatrixWorld();plotStops(cam)
+ const nextEye=room<0&&!home&&!watching&&!showDay&&!wide&&mode!=='film'&&(eyePolicy===1||(eyePolicy===0&&narrowStreet()));
+ if(nextEye&&!eyeMode){eyeYaw=hero.rotation.y+pi;eyePitch=0}eyeMode=nextEye;eyeBtn.hidden=room>=0||watching||showDay;
+ if(eyeMode){eyeCam.aspect=ratio;eyeCam.fov=mobile?78:68;eyeCam.updateProjectionMatrix();eyeCam.position.set(P.x,P.y+1.65,P.z);eyeCam.lookAt(P.x-sin(eyeYaw)*6,P.y+1.65+Math.tan(eyePitch)*6,P.z-cos(eyeYaw)*6);cam=eyeCam}
+ hero.visible=!home&&room<0&&!watching&&!eyeMode;guideHuman.visible=!home&&!watching&&(mode!=='film'||movieTime>=15);cam.updateMatrixWorld();plotStops(cam)
  Array.from($('tags').children).forEach((e,i)=>{
  let q=(room<0?new T.Vector3(X[i],1.75,-.25):new T.Vector3(1.65,2.23,1.75)).project(cam)
  e.hidden=detail||abs(q.x)>.86||abs(q.y)>.7||q.z>1||wide&&mobile
