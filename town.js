@@ -313,8 +313,10 @@ const glints=[]
 for(let i=0;i<40;i++)glints.push(b(street,0xffe4a5,24*sin(78*i),-.718,27.3+i%8,.81,.015,.045))
 // North of the harbour: two stairways, a ridge street and a second residential loop.
 const altitude=z=>Math.max(0,Math.min(5.4,(.5-z)*.4))
+const pavedCells=new Map();
 function paved(x,z,w,d,y,c){
- b(town,c,x,y-.16,z,w,.3,d)
+ const key=[x,z,y].join(',');const old=pavedCells.get(key);if(old)town.remove(old);
+ const m=b(town,c,x,y-.115,z,w,.3,d);pavedCells.set(key,m);
 }
 b(town,0x85735a,0,1.95,-27.84,59,6.65,28.32)
 for(let i=-27;i<=27;i++)for(let j=-39;j<=-12;j++){
@@ -433,8 +435,8 @@ heritageHouse(38,-38,'施家古厝','shih');heritageHouse(51,-38,'日本警官�
 heritageHouse(38,-24,'多田榮吉故居','japan');heritageHouse(51,-24,'小白宮','white')
 heritageHouse(38,-13,'牛津學堂','oxford');heritageHouse(51,-13,'紅毛城','castle')
 // The lower riverfront extends to a new real-world-inspired port district.
-b(town,0x99654d,47,-.5,19,29,1,15)
-for(let x=24;x<=60;x++)for(let z=19;z<=25;z++)paved(x,z,.99,.99,0,[0xe5bb90,0xdcb189,0xe6bf93][abs(x+z)%3])
+b(town,0x99654d,47,-.55,19,29,1,15)
+for(let x=38;x<=60;x++)for(let z=19;z<=25;z++)paved(x,z,.99,.99,0,[0xe5bb90,0xdcb189,0xe6bf93][abs(x+z)%3])
 for(let x=34;x<=56;x+=22){let p=group(town,x,0,15.4);b(p,brick,0,2.1,0,12,4.2,6);gable(p,12.3,6.4,4.2,0x893f32);for(let j=-3;j<=3;j++)windowGrid(p,j*1.55,2.45,3.07,1.02,1.4);b(p,wood,0,1.2,3.12,2.55,2.4,.1);sign(p,x===34?'得忌利士洋行':'海關港務倉庫',0,3.61,3.16,4.4,.66);for(let j=-2;j<=2;j++){b(p,0xb27a45,j*1.1,.45,4.18,.92,.9,.9);b(p,wood,j*1.1,.45,4.65,.95,.1,.08)}}
 temple(45,15,.72,'鄞山寺');
 for(let x=30;x<=60;x+=2){cy(town,wood,x,.45,25.7,.18,1.3);b(town,wood,x,.8,26,2.03,.1,.15)}
@@ -1542,7 +1544,7 @@ for(const [i,n] of ['清晨','正午','黃昏','月夜','自動'].entries()){
 button('times','套用',()=>{hour=tween?tween.to:previewHour;returnDay(false)}).className='primary'
 const scenic=new T.PerspectiveCamera(51,1,.08,160)
 const eyeCam=new T.PerspectiveCamera(68,1,.06,160);let eyeMode=false,eyePolicy=0,eyeYaw=0,eyePitch=0;
-function narrowStreet(){let blocked=0;for(let i=0;i<8;i++){let a=i*pi/4;if(!canWalk(P.x+2.2*sin(a),P.z+2.2*cos(a)))blocked++}return blocked>=3}
+function narrowStreet(){let blocked=0;const radius=eyeMode?2.8:2.2;for(let i=0;i<8;i++){let a=i*pi/4;if(!canWalk(P.x+radius*sin(a),P.z+radius*cos(a)))blocked++}return blocked>=(eyeMode?2:3)}
 const eyeBtn=button('hud','視角：自動',()=>{eyePolicy=(eyePolicy+1)%3;eyeBtn.textContent=['視角：自動','視角：第一人稱','視角：俯視'][eyePolicy];if(eyePolicy===1){wide=false;streetView=false}});
 const skyDome=new T.Mesh(new T.SphereGeometry(110,40,20),new T.ShaderMaterial({
  side:T.BackSide,depthWrite:false,uniforms:{topTint:{value:new T.Color()},lowTint:{value:new T.Color()},disc:{value:new T.Vector3()},night:{value:0}},
