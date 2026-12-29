@@ -1343,9 +1343,30 @@ function story(i,visit=true){
  button('out','探索手冊',()=>{roam();showAtlas()})
  button('out','繼續走',roam)
 }
+// Dynamic street colliders, kept separate from static route planning.
+function streetBodies(){
+ const list=[];
+ const add=(g,r,dx=0,dz=0,parent=null)=>{if(!g||!g.visible)return;const p=parent||g;const yaw=p.rotation.y;const x=p.position.x+dx*cos(yaw)+dz*sin(yaw),z=p.position.z-dx*sin(yaw)+dz*cos(yaw);if(abs(p.position.y-P.y)<1.4)list.push({x,z,r:r+.30})};
+ people.forEach(g=>add(g,.53));heritageActors.forEach(g=>add(g,.53));vendors.forEach(g=>add(g,.55));add(dog,.35);
+ leaders.forEach(({base,flag})=>{add(base,.92);add(flag,.55)});
+ add(pearlCarrier,.55);dragonSupport.forEach(({bearer})=>add(bearer,.53));
+ lions.forEach(({base})=>{add(base,.85,0,.55);add(base,.85,0,-.55)});
+ spiritChildren.forEach(({base})=>add(base,.72));
+ flowerFloats.forEach(({base})=>{for(let z of [-1.4,0,1.4])add(base,1.05,0,z)});
+ for(let z of [-2.2,-1.1,0,1.1,2.2])add(procession,1.05,0,z);
+ marchers.forEach(g=>add(g,.52,g.position.x,g.position.z,procession));
+ return list;
+}
+function bodyClear(x,z,bodies){
+ return bodies.every(b=>{const d=Math.hypot(x-b.x,z-b.z);return d>=b.r||d>Math.hypot(P.x-b.x,P.z-b.z)+.0001});
+}
 function streetMove(nx,nz,z){
- if(canWalk(nx,P.z))P.x=nx
- if(canWalk(P.x,nz))P.z=nz
+ const bodies=streetBodies();
+ const steps=Math.max(1,Math.ceil(Math.hypot(nx-P.x,nz-P.z)/.12)),dx=(nx-P.x)/steps,dz=(nz-P.z)/steps;
+ for(let i=0;i<steps;i++){
+ if(canWalk(P.x+dx,P.z)&&bodyClear(P.x+dx,P.z,bodies))P.x+=dx;
+ if(canWalk(P.x,P.z+dz)&&bodyClear(P.x,P.z+dz,bodies))P.z+=dz;
+ }
  P.y=altitude(P.z)
  let j=X.findIndex(u=>abs(u-P.x)<1.28)
  if(P.z>=.5&&j>=0&&nz<.62&&z<0){switchPlace(j);return}
