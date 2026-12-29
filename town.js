@@ -447,7 +447,7 @@ for(let x=29;x<=61;x+=5){let p=group(town,x,0,24.8);cy(p,wood,0,1.7,0,.13,3.4);l
 function makeHeritageActor(x,z,y,dir,role){let m=person(street,x,z,[0x316a69,0x995c42,0x9e3740,0x8f8b4a][heritageActors.length%4]);m.position.y=y;m.userData={x,z,y,dir,role};heritageActors.push(m)}
 for(let i=0;i<(compact?6:10);i++)makeHeritageActor(34+i*2.4,-31.3,5.4,i%2,'散步的街坊')
 for(let i=0;i<(compact?3:5);i++)makeHeritageActor(35+i*4,22,0,0,'碼頭工人')
-function animateHeritage(t){heritageActors.forEach((m,i)=>{const prev=m.position.clone();let a=m.userData,phase=t*.29+i*1.7;let d=2.6*sin(phase);m.position.set(a.x+d,a.y,a.z+.22*cos(phase));if(mode==='walk'&&!watching&&abs(m.position.y-P.y)<1.4&&Math.hypot(m.position.x-P.x,m.position.z-P.z)<1.42)m.position.copy(prev);m.rotation.y=cos(phase)>0?pi/2:-pi/2;m.walk(t+i,true);m.visible=mode!=='film'&&!watching&&P.distanceTo(m.position)<(wide?120:31)});heritageBoats.forEach((p,i)=>{p.position.y=-.45+.09*sin(t*1.6+i);p.rotation.z=.029*sin(t+i)})}
+function animateHeritage(t){heritageActors.forEach((m,i)=>{let a=m.userData,phase=t*.29+i*1.7;let d=2.6*sin(phase);m.position.set(a.x+d,a.y,a.z+.22*cos(phase));m.rotation.y=cos(phase)>0?pi/2:-pi/2;m.walk(t+i,true);m.visible=mode!=='film'&&!watching&&P.distanceTo(m.position)<(wide?120:31)});heritageBoats.forEach((p,i)=>{p.position.y=-.45+.09*sin(t*1.6+i);p.rotation.z=.029*sin(t+i)})}
 
 // Small objects reveal the street's daily life when the camera gets close.
 function crate(p,x,z,k=1){let g=group(p,x,0,z);g.scale.setScalar(k);b(g,0xa36f42,0,.34,0,.84,.66,.69);for(let s of [-1,1]){b(g,0x65412b,s*.34,.35,.355,.09,.66,.047);b(g,0x65412b,0,.12+s*.19,.357,.84,.078,.047)}for(let j=-2;j<=2;j++)b(g,0x92623b,j*.16,.69,0,.14,.035,.69);return g}
@@ -936,12 +936,11 @@ function onStreet(t,dt){
  junks.forEach((g,i)=>{g.position.y=-.57+.085*sin(1.5*t+i);g.rotation.z=.03*sin(t+i)})
  vendors.forEach((m,i)=>{m.walk(t+i,false);m.rotation.y=pi+.3*sin(t+i)})
 
- const oldTrail=trail;
  if(mode!=='film')trail=(trail+dt*2.7)%122
  if(mode==="film")trail=movieTime>=10&&movieTime<15?18+6*(movieTime-10)/5:72;let u=trail
  let x=u<42?u-21:u<61?21:u<103?82-u:-21,z=u<42?4:u<61?u-38:u<103?23:126-u
  paradePose(procession,u);procession.position.y=.054*sin(9*t);marchGuards(t);animateExtendedParade(t,u)
- if(mode==='walk'&&!watching&&room<0){const blocked=streetBodies('parade').some(b=>Math.hypot(P.x-b.x,P.z-b.z)<b.r+.16);if(blocked){trail=oldTrail;paradePose(procession,trail);marchGuards(t);animateExtendedParade(t,trail);}}
+
  marchers.forEach((m,i)=>m.walk(t+i,true))
  if((mode==='walk'||showDay)&&room<0){
  let dist=P.distanceTo(procession.position)
@@ -1346,43 +1345,11 @@ function story(i,visit=true){
  button('out','繼續走',roam)
 }
 // Dynamic street colliders, kept separate from static route planning.
-function streetBodies(kind='all'){
- const list=[];
- const add=(g,r,dx=0,dz=0,parent=null)=>{if(!g||!g.visible)return;const p=parent||g;const yaw=p.rotation.y;const x=p.position.x+dx*cos(yaw)+dz*sin(yaw),z=p.position.z-dx*sin(yaw)+dz*cos(yaw);if(abs(p.position.y-P.y)<1.4)list.push({x,z,r:r+.48})};
- if(kind!=='parade'){people.forEach(g=>add(g,.78));heritageActors.forEach(g=>add(g,.78));vendors.forEach(g=>add(g,.55));add(dog,.35);}
- if(kind==='people')return list;
- leaders.forEach(({base,flag})=>{add(base,.92);add(flag,.55)});
- add(pearlCarrier,.75);add(dragonHead,1.1);dragonSupport.forEach(({bearer})=>add(bearer,.53));
- lions.forEach(({base})=>{add(base,.85,0,.55);add(base,.85,0,-.55)});
- spiritChildren.forEach(({base})=>add(base,.72));
- flowerFloats.forEach(({base})=>{for(let z of [-1.5,-.75,0,.75,1.5])add(base,1.32,0,z)});
- for(let z of [-2.6,-1.3,0,1.3,2.6])add(procession,1.28,0,z);
- marchers.forEach(g=>add(g,.52,g.position.x,g.position.z,procession));
- return list;
-}
-function bodyClear(x,z,bodies){
- return bodies.every(b=>{const d=Math.hypot(x-b.x,z-b.z);return d>=b.r||d>Math.hypot(P.x-b.x,P.z-b.z)+.0001});
-}
-// Resolve moving actors entering the player, including while standing still.
-function resolveStreetOverlap(){
- const bodies=streetBodies();
- const clear=(x,z)=>canWalk(x,z)&&bodies.every(b=>Math.hypot(x-b.x,z-b.z)>=b.r);
- if(clear(P.x,P.z))return;
- const ox=P.x,oz=P.z;
- // Prefer the closest free position, respecting the existing street boundaries.
- for(let radius=.12;radius<=5;radius+=.12){
-  for(let i=0;i<32;i++){
-   const a=i*pi/16,x=ox+radius*cos(a),z=oz+radius*sin(a);
-   if(clear(x,z)){P.x=x;P.z=z;P.y=altitude(z);return}
-  }
- }
-}
 function streetMove(nx,nz,z){
- const bodies=streetBodies();
  const steps=Math.max(1,Math.ceil(Math.hypot(nx-P.x,nz-P.z)/.12)),dx=(nx-P.x)/steps,dz=(nz-P.z)/steps;
  for(let i=0;i<steps;i++){
- if(canWalk(P.x+dx,P.z)&&bodyClear(P.x+dx,P.z,bodies))P.x+=dx;
- if(canWalk(P.x,P.z+dz)&&bodyClear(P.x,P.z+dz,bodies))P.z+=dz;
+ if(canWalk(P.x+dx,P.z))P.x+=dx;
+ if(canWalk(P.x,P.z+dz))P.z+=dz;
  }
  P.y=altitude(P.z)
  let j=X.findIndex(u=>abs(u-P.x)<1.28)
@@ -1730,14 +1697,14 @@ function frame(ms){
  let a=wide?0:angle
  C.left=-h*ratio/2;C.right=-C.left;C.top=h/2;C.bottom=-h/2;C.updateProjectionMatrix()
  C.position.copy(target).add(new T.Vector3(40*sin(a),wide?56:home?26:streetView?15:44+21*Math.min(1,Math.max(0,-P.z/4)),40*cos(a)));C.lookAt(target)
- const oldPeople=people.map(m=>m.position.clone());
+
  people.forEach((m,i)=>{m.visible=!watching&&(mode!=='film'||movieTime<5||movieTime>=10&&movieTime<15);dog.visible=m.visible;let v=(mode==='film'?movieTime:t)*.27+i*3.31;m.position.set(-20+(i%7)*6.4+sin(v)*2.4,0,(i<7?3.7:22)+1.41*cos(v));m.rotation.y=Math.atan2(4*cos(v),-1.41*sin(v));m.walk(t+i,true)})
  for(let i of [3,5,10,12]){
  const m=people[i],v=t*.25+i
  m.position.set((i%2?-7:8)+5*sin(v),5.4,i<7?-15.1:-29.4)
  m.rotation.y=cos(v)>0?pi/2:-pi/2
  }
- if(mode==='walk'&&!watching)people.forEach((m,i)=>{if(abs(m.position.y-P.y)<1.4&&Math.hypot(m.position.x-P.x,m.position.z-P.z)<1.42)m.position.copy(oldPeople[i]);});
+
  dog.position.copy(people[0].position);dog.position.z+=.8;dog.position.y=abs(sin(t*9))*.06;dog.rotation.y=people[0].rotation.y
  // Never teleport the player to resolve traffic overlap.
  }else{
