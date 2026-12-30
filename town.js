@@ -1347,11 +1347,38 @@ function story(i,visit=true){
  button('out','繼續走',roam)
 }
 // Dynamic street colliders, kept separate from static route planning.
+// Local steering: keep actors separated without pushing the player.
+function nearbyWalkers(){return [...people,...heritageActors,guideHuman].filter(a=>a.visible)}
+function walkerClear(x,z,y,actor,r=.99){
+ if(actor!==hero&&Math.abs(P.y-y)<1.25&&Math.hypot(x-P.x,z-P.z)<r)return false;
+ return nearbyWalkers().every(a=>a===actor||Math.abs(a.position.y-y)>=1.25||Math.hypot(x-a.position.x,z-a.position.z)>=r);
+}
+function steerWalker(actor,tx,tz,dt,speed=2.4){
+ const p=actor.position,dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz);
+ if(d<.025)return false;
+ const a=Math.atan2(dx,dz),step=Math.min(d,speed*dt);
+ for(const off of [0,.48,-.48,.95,-.95,1.5,-1.5]){
+  const x=p.x+sin(a+off)*step,z=p.z+cos(a+off)*step;
+  if(!canWalk(x,z))continue;
+  if(!walkerClear(x,z,p.y,actor))continue;
+  p.x=x;p.z=z;
+  const yaw=Math.atan2(sin(a+off-actor.rotation.y),cos(a+off-actor.rotation.y));
+  actor.rotation.y+=yaw*(1-Math.exp(-8*dt));return true;
+ }
+ return false;
+}
+function playerWalkerClear(x,z){
+ return nearbyWalkers().every(a=>{
+  if(Math.abs(a.position.y-P.y)>=1.25)return true;
+  const d=Math.hypot(x-a.position.x,z-a.position.z);
+  return d>=.98||d>Math.hypot(P.x-a.position.x,P.z-a.position.z)+.00001;
+ });
+}
 function streetMove(nx,nz,z){
  const steps=Math.max(1,Math.ceil(Math.hypot(nx-P.x,nz-P.z)/.12)),dx=(nx-P.x)/steps,dz=(nz-P.z)/steps;
  for(let i=0;i<steps;i++){
- if(canWalk(P.x+dx,P.z))P.x+=dx;
- if(canWalk(P.x,P.z+dz))P.z+=dz;
+ if(canWalk(P.x+dx,P.z)&&playerWalkerClear(P.x+dx,P.z))P.x+=dx;
+ if(canWalk(P.x,P.z+dz)&&playerWalkerClear(P.x,P.z+dz))P.z+=dz;
  }
  P.y=altitude(P.z)
  let j=X.findIndex(u=>abs(u-P.x)<1.28)
@@ -1509,16 +1536,15 @@ function guide(){
  if(cleared)button('actions','回到老街',()=>switchPlace(-1)).className='primary'
  button('actions','自己逛逛',roam)
 }
-function renderBuddy(t){
+function renderBuddy(t,dt=.016){
  if(mode==='walk'&&room<0){
   const ahead=goal>=0||stopAt>=0,offset=goal>=0?Math.sign(X[goal]-P.x)*1.35:-1.25
   let tx=P.x+offset,tz=P.z+(ahead?-.78:.72)
   if(!canWalk(tx,tz)){tx=P.x;tz=P.z+(!canWalk(P.x,P.z+.95)?-.95:.95)}
-  if(!canWalk(tx,tz)){tx=P.x;tz=P.z}
+  if(!canWalk(tx,tz)||Math.hypot(tx-P.x,tz-P.z)<1.15){const candidates=[[P.x-1.5,P.z],[P.x+1.5,P.z],[P.x,P.z+1.5],[P.x,P.z-1.5]];const q=candidates.find(([x,z])=>canWalk(x,z)&&walkerClear(x,z,P.y,guideHuman));if(q){[tx,tz]=q}else{tx=guideHuman.position.x;tz=guideHuman.position.z}}
   let dx=tx-guideHuman.position.x,dz=tz-guideHuman.position.z
-  if(Math.hypot(dx,dz)>8){guideHuman.position.set(tx,altitude(tz),tz);dx=dz=0}
-  guideHuman.position.x+=dx*.14;guideHuman.position.z+=dz*.14;guideHuman.position.y=altitude(guideHuman.position.z)
-  let moving=Math.hypot(dx,dz)>.17,heading=moving?Math.atan2(dx,dz):.22
+  let moving=steerWalker(guideHuman,tx,tz,dt,3.4);guideHuman.position.y=altitude(guideHuman.position.z)
+  let heading=moving?guideHuman.rotation.y:.22
   guideHuman.rotation.y+=Math.atan2(sin(heading-guideHuman.rotation.y),cos(heading-guideHuman.rotation.y))*.17
   guideHuman.pose(t,moving,false)
  }
@@ -1718,6 +1744,7 @@ function frame(ms){
  C.left=-h*ratio/2;C.right=-C.left;C.top=h/2;C.bottom=-h/2;C.updateProjectionMatrix()
  C.position.copy(target).add(new T.Vector3(40*sin(a),wide?56:home?26:streetView?15:44+21*Math.min(1,Math.max(0,-P.z/4)),40*cos(a)));C.lookAt(target)
 
+ const previousWalkers=people.map(m=>m.position.clone());
  people.forEach((m,i)=>{m.visible=!watching&&(mode!=='film'||movieTime<5||movieTime>=10&&movieTime<15);dog.visible=m.visible;let v=(mode==='film'?movieTime:t)*.27+i*3.31;m.position.set(-20+(i%7)*6.4+sin(v)*2.4,0,(i<7?3.7:22)+1.41*cos(v));m.rotation.y=Math.atan2(4*cos(v),-1.41*sin(v));m.walk(t+i,true)})
  for(let i of [3,5,10,12]){
  const m=people[i],v=t*.25+i
@@ -1725,6 +1752,9 @@ function frame(ms){
  m.rotation.y=cos(v)>0?pi/2:-pi/2
  }
 
+ if(mode==='walk'&&!watching){
+ people.forEach((m,i)=>{const target=m.position.clone();if(!m.userData.steeringReady||Math.abs(previousWalkers[i].y-target.y)>1.25){m.userData.steeringReady=true;return}m.position.copy(previousWalkers[i]);const moving=steerWalker(m,target.x,target.z,dt,1.8);m.walk(t+i,moving);});
+ }
  dog.position.copy(people[0].position);dog.position.z+=.8;dog.position.y=abs(sin(t*9))*.06;dog.rotation.y=people[0].rotation.y
  // Never teleport the player to resolve traffic overlap.
  }else{
@@ -1746,6 +1776,6 @@ function frame(ms){
  e.hidden=detail||abs(q.x)>.86||abs(q.y)>.7||q.z>1||wide&&mobile
  e.style.left=(1+q.x)*50+'%';e.style.top=(1-q.y)*50+'%'
  })
- if(mode==='film')filmShot(movieTime,ratio);mixSong();cam=timeFX(realStep,t,ratio,cam);if(watching)lookAtParade();renderWithEyeClearance(cam);renderBuddy(t)
+ if(mode==='film')filmShot(movieTime,ratio);mixSong();cam=timeFX(realStep,t,ratio,cam);if(watching)lookAtParade();renderBuddy(t,dt);renderWithEyeClearance(cam)
 }
 requestAnimationFrame(frame)
