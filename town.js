@@ -347,9 +347,10 @@ for(let s of [-1,1]){
  let a=group(town,s*(4.2+j*3.85),5.4,-23.6)
  rowHouse(a,j,j===1&&s<0?'十六號':j===0&&s<0?'十四號':['茶莊','米舖','布莊','修鞋'][j])
  }
- for(let j=0;j<5;j++){let a=group(town,s*(j===4?26.15:24.55),5.4,-15.5-j*3.8);a.rotation.y=-s*pi/2;rowHouse(a,j,['雜貨','裁縫','茶行','小吃','藥房'][j])}
+ for(let j=0;j<5;j++){let a=group(town,s*(j===4?28.5:24.55),5.4,-15.5-j*3.8);a.rotation.y=-s*pi/2;rowHouse(a,j,['雜貨','裁縫','茶行','小吃','藥房'][j])}
  for(let j=0;j<7;j++){
- tree(s*(j>=5?27:22+j%2*2),-15-j*3,j>=5?.8:1)
+ if(j>=4)continue;
+ tree(s*(22+j%2*2),-15-j*3,1)
  let p=town.children.at(-1);p.position.y=5.4
  }
 }
@@ -371,9 +372,9 @@ function rowHouse(p,i,n){
  b(p,wood,0,h+.97,0,3.89,.21,.21)
  b(p,cream,0,.09,3,3.68,.18,.73)
  sign(p,n,0,2.49,3,1.48,.5,i%2?'#672b21':'#214f46')
- planter(p,1.31,3.32,.83);if(Math.abs(p.position.x)>=18&&p.position.z<=-28)alleySolids.push({p,w:.6,d:.6,x:1.31,z:3.32});lamp(p,-1.26,2.4,3.18,.57)
+ const potX=Math.abs(p.position.x)>=18&&p.position.z<=-28?-1.25:1.31;planter(p,potX,3.32,.83);if(Math.abs(p.position.x)>=18&&p.position.z<=-28)alleySolids.push({p,w:.6,d:.6,x:potX,z:3.32});lamp(p,-1.26,2.4,3.18,.57)
 }
-for(let j of [-5,0,5,19]){const house=group(town,j,5.4,j===19?-37.1:-36.2);rowHouse(house,j===0?1:2,j===0?'老街坊':'商行')}
+for(let j of [-5,0,5,19]){const house=group(town,j,5.4,j===19?-38.4:-36.2);rowHouse(house,j===0?1:2,j===0?'老街坊':'商行')}
 for(let j=0;j<12;j++){tree(j*4.6-25,-40,1.24);town.children.at(-1).position.y=5.4}
 const chapel=group(town,-13,5.4,-36.4),clinic=group(town,12,5.4,-36.4)
 function arch(p,x,h,z,w,c){
@@ -1252,7 +1253,7 @@ function canWalk(x,z){
  // Keep the player outside the actual projecting wings of Shih House.
  if(z<-33.15&&z>-35.5&&Math.abs(x-38)<4.55)return false;
  if(z>=19&&z<=25.35&&x>=23&&x<=60)return true
- if(z<=-29.5&&z>=-35&&x>=19&&x<=22.7)return true
+ if(z<=-28.45&&z>=-35&&x>=18.32&&x<=25)return true
  if(z<=-32&&z>=-35&&x>=19&&x<=32)return true
  if(x>=29&&x<=61&&z>=-34&&z<=-16)return (z>=-34&&z<=-29)||(z>=-19&&z<=-16)||(x<=33)||(x>=58)
 
