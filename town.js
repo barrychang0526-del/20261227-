@@ -1205,7 +1205,7 @@ let drag,dragY,view=R.domElement
 view.onpointerdown=e=>{drag=e.clientX;dragY=e.clientY;view.setPointerCapture(e.pointerId)}
 view.onpointermove=e=>{if(view.hasPointerCapture(e.pointerId)){angle-=(e.clientX-drag)*.007;drag=e.clientX}}
 let hd=true
-const res=button('hud','畫質 · 清晰',()=>{hd=!hd;res.textContent=hd?'畫質 · 清晰':'畫質 · 省電';resize()})
+const res=button($('viewControls')?'viewControls':'hud','畫質 · 清晰',()=>{hd=!hd;res.textContent=hd?'畫質 · 清晰':'畫質 · 省電';resize()})
 res.id='resolution'
 function resize(){
  let scale=Math.min(hd?2:1,Math.max(1,devicePixelRatio),Math.sqrt((hd?3200000:1150000)/(innerWidth*innerHeight)))
@@ -1243,7 +1243,7 @@ const newStops=[
 ];for(let [name,x,z,headline,words,url] of newStops)views.push([name,x,z,null,headline,words,url]);
 views.push(['福佑宮媽祖廟',-19,1,null,'從港口走來的媽祖信仰','福佑宮位在淡水老街，主祀媽祖，是地方信仰與河港商業生活的重要見證。看看照片中的屋脊、廟門與燈籠，再親自走入遊戲中的廟殿觀察。','https://tcmb.culture.tw/zh-tw/detail?id=19850819000041&indexCode=BOCH_CountryCulture_11'])
 let discovered=new Set(),pathWalk=[],stopAt=-1
-const historyBtn=button('hud','古蹟探索 0/'+views.length,showAtlas);historyBtn.id='historyBtn'
+const historyBtn=button($('rightControls')?'rightControls':'hud','古蹟探索 0/'+views.length,showAtlas);historyBtn.id='historyBtn'
 function canWalk(x,z){
  if(z>=19&&z<=25.35&&x>=23&&x<=60)return true
  if(z<=-32&&z>=-35&&x>=19&&x<=32)return true
@@ -1388,7 +1388,7 @@ function update(){
 }
 $('start').onclick=()=>{try{ctx=new (window.AudioContext||window.webkitAudioContext)();startSong()}catch{}$('intro').hidden=true;P.set(-20,0,4);playStory()}
 $('zoom').onclick=()=>{cancelTrip();goal=-1;if(room<0){if(wide){wide=false;streetView=true}else if(streetView){streetView=false}else wide=true}else detail=!detail;lookYaw=lookPitch=0;update()}
-$('book').onclick=()=>panel('<small>阿晴的集印冊</small><h2>老街三廟尋印</h2>福佑宮右方可沿石階登上重建街，點「古蹟探索」可帶路至18站。此圖為教學縮景，非實際地圖。按「日夜」觀看縮時，選擇時段後按「套用」可固定光線。「自動」會讓日夜循環。從兩側巷道繞過市集，走到碼頭再由中央小巷折返。點左側畫質鍵切換清晰與省電；右上「全景／街景／俯視」可切換三種視角。「視角」可選自動、第一人稱或俯視；自動模式在狹窄巷道切換，第一人稱以前後鍵行走、左右鍵平滑轉向，可同時按鍵邊走邊轉彎，也可拖曳環視。靠近三位街坊即自動抽出兩題；第一題可選玩引船、打鼓或拼蓮花，練習不加扣分。靠近攤販聽叫賣，按「看遶境」切換觀看舞龍、雙獅、神將、神轎、神童與花車，各隊伍都有自己的行進動作。按「回到角色」繼續走動。跟著神轎聽北管風格的嗩吶與鑼鼓。走近隊伍會聽得更清楚。<p>用方向鍵、WASD 或搖桿移動。沿街走到廟前，往門內走。也能直接點廟名。進殿後，按近看觀察神龕，按殿內導覽讀故事。<p>每廟 '+QUESTIONS_PER_TEMPLE+' 題，每題 100 分。集滿三章且達 '+limit()+' 分就通關。走路時按 H 可叫阿晴帶路。答題時按 H 會出現線索，等 12 秒也會自動提示。</p>'+places.map((n,i)=>(done.includes(i)?'✓ ':'○ ')+n+' · '+gods[i]).join('<br>')+review()+'<p><button onclick="roam()">繼續</button> '+(room<0?'<button onclick="playStory()">重看動畫</button> ':'')+restart+'</p>')
+$('book').onclick=()=>panel('<small>阿晴的集印冊</small><h2>老街三廟尋印</h2>福佑宮右方可沿石階登上重建街，點「古蹟探索」可帶路至18站。此圖為教學縮景，非實際地圖。按「日夜」觀看縮時，選擇時段後按「套用」可固定光線。「自動」會讓日夜循環。從兩側巷道繞過市集，走到碼頭再由中央小巷折返。點右上方畫質鍵切換清晰與省電；右上「全景／街景／俯視」可切換三種視角。「視角」可選自動、第一人稱或俯視；自動模式在狹窄巷道切換，第一人稱以前後鍵行走、左右鍵平滑轉向，可同時按鍵邊走邊轉彎，也可拖曳環視。靠近三位街坊即自動抽出兩題；第一題可選玩引船、打鼓或拼蓮花，練習不加扣分。靠近攤販聽叫賣，按「看遶境」切換觀看舞龍、雙獅、神將、神轎、神童與花車，各隊伍都有自己的行進動作。按「回到角色」繼續走動。跟著神轎聽北管風格的嗩吶與鑼鼓。走近隊伍會聽得更清楚。<p>用方向鍵、WASD 或搖桿移動。沿街走到廟前，往門內走。也能直接點廟名。進殿後，按近看觀察神龕，按殿內導覽讀故事。<p>每廟 '+QUESTIONS_PER_TEMPLE+' 題，每題 100 分。集滿三章且達 '+limit()+' 分就通關。走路時按 H 可叫阿晴帶路。答題時按 H 會出現線索，等 12 秒也會自動提示。</p>'+places.map((n,i)=>(done.includes(i)?'✓ ':'○ ')+n+' · '+gods[i]).join('<br>')+review()+'<p><button onclick="roam()">繼續</button> '+(room<0?'<button onclick="playStory()">重看動畫</button> ':'')+restart+'</p>')
 function build(){
  done.push(idx);update()
  if(done.length<3){roam();return}
@@ -1553,7 +1553,7 @@ button('times','套用',()=>{hour=tween?tween.to:previewHour;returnDay(false)}).
 const scenic=new T.PerspectiveCamera(51,1,.08,160)
 const eyeCam=new T.PerspectiveCamera(68,1,.06,160);let eyeMode=false,eyePolicy=0,eyeYaw=0,eyePitch=0,eyeTurnSpeed=0;
 function narrowStreet(){let blocked=0;const radius=eyeMode?2.8:2.2;for(let i=0;i<8;i++){let a=i*pi/4;if(!canWalk(P.x+radius*sin(a),P.z+radius*cos(a)))blocked++}return blocked>=(eyeMode?2:3)}
-const eyeBtn=button('hud','視角：自動',()=>{eyePolicy=(eyePolicy+1)%3;eyeBtn.textContent=['視角：自動','視角：第一人稱','視角：俯視'][eyePolicy];if(eyePolicy===1){wide=false;streetView=false}});
+const eyeBtn=button($('viewControls')?'viewControls':'hud','視角：自動',()=>{eyePolicy=(eyePolicy+1)%3;eyeBtn.textContent=['視角：自動','視角：第一人稱','視角：俯視'][eyePolicy];if(eyePolicy===1){wide=false;streetView=false}});eyeBtn.id='eyeBtn';
 const skyDome=new T.Mesh(new T.SphereGeometry(110,40,20),new T.ShaderMaterial({
  side:T.BackSide,depthWrite:false,uniforms:{topTint:{value:new T.Color()},lowTint:{value:new T.Color()},disc:{value:new T.Vector3()},night:{value:0}},
  vertexShader:'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -1653,7 +1653,7 @@ function timeFX(dt,t,ratio,cam){
 
 let watching=false,paradeIndex=0
 const paradeStops=[{name:'祥龍獻瑞',get:()=>dragonHead,span:14},{name:'雙獅舞動',get:()=>lions[0].base,span:8.8},{name:'紅青神將',get:()=>leaders[0].base,span:8.8},{name:'神轎與轎班',get:()=>procession,span:10},{name:'神童慶典',get:()=>spiritChildren[0].base,span:8.2},{name:'祈福花車',get:()=>flowerFloats[0].base,span:11}]
-const paradeBtn=button('hud','看遶境',()=>{
+const paradeBtn=button($('rightControls')?'rightControls':'hud','看遶境',()=>{
  if(mode!=='walk'||room>=0)return
  cancelTrip();watching=!watching;goal=-1;keys={};release();wide=false;streetView=false;update()
  paradeBtn.textContent=watching?'回到角色':'看遶境';if(watching)paradeIndex=0;paradeNext.hidden=!watching;paradeNext.textContent=paradeStops[paradeIndex].name+'　｜　下一段'
