@@ -1352,34 +1352,18 @@ function story(i,visit=true){
  button('out','探索手冊',()=>{roam();showAtlas()})
  button('out','繼續走',roam)
 }
-// Dynamic street colliders, kept separate from static route planning.
-// Local steering: keep actors separated without pushing the player.
-function nearbyWalkers(){return [...people,...heritageActors,guideHuman].filter(a=>a.visible)}
-function walkerClear(x,z,y,actor,r=.99){
- const p=actor.position;
- const safe=(ox,oz)=>{const d=Math.hypot(x-ox,z-oz);return d>=r||d>Math.hypot(p.x-ox,p.z-oz)+.00001};
- if(actor!==hero&&Math.abs(P.y-y)<1.25&&!safe(P.x,P.z))return false;
- return nearbyWalkers().every(a=>a===actor||Math.abs(a.position.y-y)>=1.25||safe(a.position.x,a.position.z));
+// Characters are non-solid: their visual meshes never block or push another character.
+function turnActor(actor,targetYaw,dt){
+ const diff=Math.atan2(sin(targetYaw-actor.rotation.y),cos(targetYaw-actor.rotation.y));
+ actor.rotation.y+=diff*(1-Math.exp(-9*dt));
 }
-function steerWalker(actor,tx,tz,dt,speed=2.4){
- const p=actor.position,u=actor.userData;
- let dx=tx-p.x,dz=tz-p.z;
- const near=Math.abs(P.y-p.y)<1.25,px=p.x-P.x,pz=p.z-P.z,pd=Math.hypot(px,pz);
- if(near&&pd<2.1){
-  if(!u.yieldSide)u.yieldSide=(px>=0?1:-1);
-  const h=pd>.001?pd:1,weight=Math.max(0,2.1-pd)*2.5;
-  dx+=weight*(px/h+u.yieldSide*pz/h*.65);dz+=weight*(pz/h-u.yieldSide*px/h*.65);
- }else if(!near||pd>2.6)u.yieldSide=0;
- const d=Math.hypot(dx,dz);if(d<.04)return false;
- const a=Math.atan2(dx,dz),step=Math.min(d,speed*dt),side=u.yieldSide||1;
- for(const off of [0,.5*side,1*side,1.5*side,-.5*side,-1*side,Math.PI]){
-  const x=p.x+sin(a+off)*step,z=p.z+cos(a+off)*step;
-  if(!canWalk(x,z)||!walkerClear(x,z,p.y,actor))continue;
-  p.x=x;p.z=z;
-  const yaw=Math.atan2(sin(a+off-actor.rotation.y),cos(a+off-actor.rotation.y));
-  actor.rotation.y+=yaw*(1-Math.exp(-7*dt));return true;
- }
- return false;
+function followGuide(actor,tx,tz,dt){
+ const p=actor.position,dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz);
+ if(d<.06)return false;
+ const step=Math.min(d,8.5*dt,d*(1-Math.exp(-7*dt)));
+ p.x+=dx*step/d;p.z+=dz*step/d;
+ turnActor(actor,Math.atan2(dx,dz),dt);
+ return step>.0001;
 }
 function streetMove(nx,nz,z){
  const steps=Math.max(1,Math.ceil(Math.hypot(nx-P.x,nz-P.z)/.12)),dx=(nx-P.x)/steps,dz=(nz-P.z)/steps;
@@ -1545,15 +1529,13 @@ function guide(){
 }
 function renderBuddy(t,dt=.016){
  if(mode==='walk'&&room<0){
-  const ahead=goal>=0||stopAt>=0,offset=goal>=0?Math.sign(X[goal]-P.x)*1.35:-1.25
-  let tx=P.x+offset,tz=P.z+(ahead?-.78:.72)
-  if(!canWalk(tx,tz)){tx=P.x;tz=P.z+(!canWalk(P.x,P.z+.95)?-.95:.95)}
-  if(!canWalk(tx,tz)||Math.hypot(tx-P.x,tz-P.z)<1.15){const candidates=[[P.x-1.5,P.z],[P.x+1.5,P.z],[P.x,P.z+1.5],[P.x,P.z-1.5]];const q=candidates.find(([x,z])=>canWalk(x,z)&&walkerClear(x,z,P.y,guideHuman));if(q){[tx,tz]=q}else{tx=guideHuman.position.x;tz=guideHuman.position.z}}
-  let dx=tx-guideHuman.position.x,dz=tz-guideHuman.position.z
-  let moving=steerWalker(guideHuman,tx,tz,dt,3.4);guideHuman.position.y=altitude(guideHuman.position.z)
-  let heading=moving?guideHuman.rotation.y:.22
-  guideHuman.rotation.y+=Math.atan2(sin(heading-guideHuman.rotation.y),cos(heading-guideHuman.rotation.y))*.17
-  guideHuman.pose(t,moving,false)
+  const ahead=goal>=0||stopAt>=0;
+   // Prefer an open spot, but never stop or shove the player to avoid an overlap.
+   const candidates=[[P.x-1.25,P.z+(ahead?-.78:.72)],[P.x,P.z+.95],[P.x,P.z-.95],[P.x+1.25,P.z],[P.x,P.z]];
+   const [tx,tz]=candidates.find(([x,z])=>canWalk(x,z))||[P.x,P.z];
+   const moving=followGuide(guideHuman,tx,tz,dt);
+   guideHuman.position.y=altitude(guideHuman.position.z);
+   guideHuman.pose(t,moving,false)
  }
  if(mode==='panel'&&portrait?.domElement.isConnected){
   let u=(performance.now()-showTime)/1000
@@ -1751,17 +1733,21 @@ function frame(ms){
  C.left=-h*ratio/2;C.right=-C.left;C.top=h/2;C.bottom=-h/2;C.updateProjectionMatrix()
  C.position.copy(target).add(new T.Vector3(40*sin(a),wide?56:home?26:streetView?15:44+21*Math.min(1,Math.max(0,-P.z/4)),40*cos(a)));C.lookAt(target)
 
- const previousWalkers=people.map(m=>({position:m.position.clone(),yaw:m.rotation.y}));
- people.forEach((m,i)=>{m.visible=!watching&&(mode!=='film'||movieTime<5||movieTime>=10&&movieTime<15);dog.visible=m.visible;let v=(mode==='film'?movieTime:t)*.27+i*3.31;m.position.set(-20+(i%7)*6.4+sin(v)*2.4,0,(i<7?3.7:22)+1.41*cos(v));m.rotation.y=Math.atan2(4*cos(v),-1.41*sin(v));m.walk(t+i,true)})
- for(let i of [3,5,10,12]){
- const m=people[i],v=t*.25+i
- m.position.set((i%2?-7:8)+5*sin(v),5.4,i<7?-15.1:-29.4)
- m.rotation.y=cos(v)>0?pi/2:-pi/2
- }
-
- if(mode==='walk'&&!watching){
- people.forEach((m,i)=>{const target=m.position.clone();if(!m.userData.steeringReady||Math.abs(previousWalkers[i].position.y-target.y)>1.25){m.userData.steeringReady=true;return}m.position.copy(previousWalkers[i].position);m.rotation.y=previousWalkers[i].yaw;const moving=steerWalker(m,target.x,target.z,dt,1.8);m.walk(t+i,moving);});
- }
+ // Patrols are purely animated paths, with no crowd collision or avoidance solver.
+ people.forEach((m,i)=>{
+  m.visible=!watching&&(mode!=='film'||movieTime<5||movieTime>=10&&movieTime<15);
+  const v=(mode==='film'?movieTime:t)*.27+i*3.31;
+  if(i===3||i===5||i===10||i===12){
+   const w=t*.25+i;
+   m.position.set((i%2?-7:8)+5*sin(w),5.4,i<7?-15.1:-29.4);
+   turnActor(m,cos(w)>0?pi/2:-pi/2,dt);
+  }else{
+   m.position.set(-20+(i%7)*6.4+sin(v)*2.4,0,(i<7?3.7:22)+1.41*cos(v));
+   turnActor(m,Math.atan2(2.4*cos(v),-1.41*sin(v)),dt);
+  }
+  m.walk(t+i,true);
+ });
+ dog.visible=people[0].visible;
  dog.position.copy(people[0].position);dog.position.z+=.8;dog.position.y=abs(sin(t*9))*.06;dog.rotation.y=people[0].rotation.y
  // Never teleport the player to resolve traffic overlap.
  }else{
