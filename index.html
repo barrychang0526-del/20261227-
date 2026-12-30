@@ -85,9 +85,29 @@
 .museumLink a{color:#296256}
 @media(max-width:720px){#photoFrame img{height:clamp(120px,24dvh,235px)}#photoSwitch button{padding:6px 10px}#photoCredit{font-size:12px}}
 #paradeNext{position:absolute;bottom:max(22px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);white-space:nowrap;background:#8e3023;color:#fff7df;border:2px solid #f4cd80;box-shadow:0 3px 0 #542e25;font-size:15px;padding:11px 15px;z-index:12}
+
+/* Right-hand HUD: camera and render-quality options, followed by the original tools. */
+#rightControls{position:absolute;top:14px;right:14px;display:flex;flex-direction:column;align-items:flex-end;gap:12px;max-width:calc(100% - 200px)}
+#toolRow,#viewControls,#mainControls{display:flex;align-items:center;justify-content:flex-end;gap:6px}
+#toolRow{max-width:100%;flex-wrap:wrap}
+#viewControls{flex-wrap:wrap}
+#mainControls{position:static;white-space:nowrap;order:1}
+#viewControls button{white-space:nowrap;padding:11px}
+#viewControls #eyeBtn{order:-1}
+#rightControls #paradeBtn,#rightControls #historyBtn{position:static;margin:0}
+#rightControls #paradeBtn{order:1}
+#rightControls #historyBtn{order:2}
+@media(max-width:760px){
+ #rightControls{top:8px;right:7px;gap:10px;max-width:52vw}
+ #toolRow{flex-direction:column;align-items:flex-end;gap:7px}
+ #mainControls{order:-1;gap:3px}
+ #viewControls{max-width:100%;gap:5px}
+ #viewControls button,#mainControls button{font-size:13px;padding:9px 7px}
+ #hud nav{max-width:45vw}
+}
 </style>
 <body><section id="intro"><article><small>滬尾風物誌　／　老街篇</small><h1>淡水町<em>民俗</em></h1><b class="serif">三廟尋印</b><p>一艘船，一本空白的集印冊。這個端午，跟著阿澤穿過市場和廟埕，跟在地導覽員阿晴探索三廟、收集文化印章。</p><p>三廟各兩題，共六題；走近提問者即可開始挑戰。</p><button class="primary" id="start" disabled>請在 Safari 開啟遊戲網址</button><div id="why" role="status"></div><footer>國小五、六年級　・　淡水廟宇文化</footer></article></section>
-<section id="hud" hidden><nav><span id="points"></span></nav><aside><button id="sound">音效開</button><button id="zoom">全景</button><button id="book">手冊</button></aside><div id="call" hidden></div><div id="tags"></div><div id="status"></div><div id="route"></div><div id="stick"><div id="knob"></div></div></section>
+<section id="hud" hidden><nav><span id="points"></span></nav><div id="rightControls"><div id="toolRow"><div id="viewControls"></div><aside id="mainControls"><button id="sound">音效開</button><button id="zoom">全景</button><button id="book">手冊</button></aside></div></div><div id="call" hidden></div><div id="tags"></div><div id="status"></div><div id="route"></div><div id="stick"><div id="knob"></div></div></section>
 <section id="modal" hidden><main id="card"></main></section>
 <section hidden id="film"><aside><button id="pause">暫停</button><button id="skip">跳過故事 ›</button></aside><div id="caption"><div id="scene"></div><div id="line"></div></div><div id="bar"></div></section><script>
 const launch=document.getElementById('start')
@@ -103,4 +123,4 @@ window.addEventListener('error',e=>{
  else if(e.message)reportLaunch(/webgl|context/i.test(e.message)?'無法啟動 3D 畫面。請用 Safari 開啟網址，關閉其他分頁後再試。':'遊戲啟動失敗，請重新載入。')
 },true)
 document.addEventListener('webglcontextlost',()=>reportLaunch('3D 畫面中斷，請重新載入。'),true)
-</script><script src="three.js"></script><script src="bank.js"></script><script src="town.js?v=22"></script></body></html>
+</script><script src="three.js"></script><script src="bank.js"></script><script src="town.js?v=23"></script></body></html>
