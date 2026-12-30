@@ -14,7 +14,8 @@ function sign(p,str,x,y,z,w,h,bg='#153b39'){
 }
 function shadow(p,x,z,w,d){let q=new T.Mesh(new T.CircleGeometry(1,24),shade);q.rotation.x=-pi/2;q.position.set(x,.038,z);q.scale.set(w,d,1);p.add(q)}
 const shade=new T.MeshBasicMaterial({color:0x532b26,transparent:true,opacity:.21,depthWrite:false})
-function tree(x,z,k){let p=group(town,x,0,z);p.scale.setScalar(k);shadow(p,.45,-.3,1.7,1);cy(p,wood,0,1,0,.41,2.6);for(let j=0;j<6;j++)o(p,[0x427357,0x65944e,0x99b948][j%3],cos(j*2)*.77,2.5+j*.24,sin(j*2)*.72,2.6,2.4,2.5)}
+const alleySolids=[];
+function tree(x,z,k){let p=group(town,x,0,z);if(z<=-28&&z>=-40&&Math.abs(x)>=18&&Math.abs(x)<=28)alleySolids.push({p,w:.41*k,d:.41*k});p.scale.setScalar(k);shadow(p,.45,-.3,1.7,1);cy(p,wood,0,1,0,.41,2.6);for(let j=0;j<6;j++)o(p,[0x427357,0x65944e,0x99b948][j%3],cos(j*2)*.77,2.5+j*.24,sin(j*2)*.72,2.6,2.4,2.5)}
 const lampSites=[]
 function lamp(p,x,y,z,k=1){let g=group(p,x,y,z);g.scale.setScalar(k);if(p===town||p.parent===town)lampSites.push(g.localToWorld(new T.Vector3()));cy(g,wood,0,.66,0,.055,.7);o(g,0xf0371f,0,0,0,.81,1,.81);for(let s of [-1,1])cy(g,gold,0,s*.4,0,.45,.13);cy(g,red,0,-.65,0,.11,.45)}
 function planter(p,x,z,k){
@@ -353,6 +354,7 @@ for(let s of [-1,1]){
  }
 }
 function rowHouse(p,i,n){
+ if(Math.abs(p.position.x)>=18&&p.position.z<=-28){alleySolids.push({p,w:3.79,d:5.67});}
  let wall=[0xb6684b,0xe0bc90,0x9c513e,0xcb8661][i%4],h=3.2+(i%2)*.72
  b(p,wall,0,h/2,0,3.79,h,5.67)
  for(let r of [-1,1]){
@@ -369,7 +371,7 @@ function rowHouse(p,i,n){
  b(p,wood,0,h+.97,0,3.89,.21,.21)
  b(p,cream,0,.09,3,3.68,.18,.73)
  sign(p,n,0,2.49,3,1.48,.5,i%2?'#672b21':'#214f46')
- planter(p,1.31,3.32,.83);lamp(p,-1.26,2.4,3.18,.57)
+ planter(p,1.31,3.32,.83);if(Math.abs(p.position.x)>=18&&p.position.z<=-28)alleySolids.push({p,w:.6,d:.6,x:1.31,z:3.32});lamp(p,-1.26,2.4,3.18,.57)
 }
 for(let j of [-5,0,5,19]){const house=group(town,j,5.4,j===19?-37.1:-36.2);rowHouse(house,j===0?1:2,j===0?'老街坊':'商行')}
 for(let j=0;j<12;j++){tree(j*4.6-25,-40,1.24);town.children.at(-1).position.y=5.4}
@@ -1245,6 +1247,8 @@ views.push(['福佑宮媽祖廟',-19,1,null,'從港口走來的媽祖信仰','�
 let discovered=new Set(),pathWalk=[],stopAt=-1,stuckTime=0
 const historyBtn=button($('rightControls')?'rightControls':'hud','古蹟探索 0/'+views.length,showAtlas);historyBtn.id='historyBtn'
 function canWalk(x,z){
+ // Match the actual rotated building footprints, trunks and planters at the widened alley.
+ for(const a of alleySolids){const p=a.p,dx=x-p.position.x,dz=z-p.position.z,c=cos(p.rotation.y),q=sin(p.rotation.y);const lx=dx*c-dz*q-(a.x||0),lz=dx*q+dz*c-(a.z||0);if(Math.abs(lx)<a.w/2+.32&&Math.abs(lz)<a.d/2+.32)return false;}
  // Keep the player outside the actual projecting wings of Shih House.
  if(z<-33.15&&z>-35.5&&Math.abs(x-38)<4.55)return false;
  if(z>=19&&z<=25.35&&x>=23&&x<=60)return true
