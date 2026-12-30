@@ -196,12 +196,15 @@ function person(p,x,z,c,hair=0x392922){
  bake(body);bake(head)
  if(player)g.scale.setScalar(1.12)
  else if(id<=14)g.scale.setScalar(.8+.19*(id%4)/3)
+ let gait=0,walkTime=null
  g.walk=(t,m)=>{
- let swing=m?sin(t*10):0
- body.position.y=.044+(m?.084*abs(swing):.016*sin(t*3+id))
- head.rotation.z=.034*sin(t*3+id);head.rotation.x=m?.045:.031*sin(t*2)
- head.rotation.y=m?0:.145*sin(t*1.3+id)
- legs.forEach((l,j)=>{l.rotation.x=(j?1:-1)*.58*swing;arms[j].rotation.x=-l.rotation.x*.83;arms[j].rotation.z=(j?1:-1)*.16})
+ const dt=walkTime===null?.016:Math.min(.1,Math.abs(t-walkTime));walkTime=t
+ gait+=(Number(!!m)-gait)*(1-Math.exp(-12*dt))
+ let swing=sin(t*10)*gait
+ body.position.y=.044+.045*abs(swing)+.012*sin(t*3+id)*(1-gait)
+ head.rotation.z=.019*sin(t*3+id);head.rotation.x=.035*gait+.021*sin(t*2)*(1-gait)
+ head.rotation.y=.10*sin(t*1.3+id)*(1-gait)
+ legs.forEach((l,j)=>{l.rotation.x=(j?1:-1)*.49*swing;arms[j].rotation.x=-l.rotation.x*.83;arms[j].rotation.z=(j?1:-1)*.16})
  }
  return g
 }
@@ -450,7 +453,7 @@ for(let x=29;x<=61;x+=5){let p=group(town,x,0,24.8);cy(p,wood,0,1.7,0,.13,3.4);l
 function makeHeritageActor(x,z,y,dir,role){let m=person(street,x,z,[0x316a69,0x995c42,0x9e3740,0x8f8b4a][heritageActors.length%4]);m.position.y=y;m.userData={x,z,y,dir,role};heritageActors.push(m)}
 for(let i=0;i<(compact?6:10);i++)makeHeritageActor(34+i*2.4,-31.3,5.4,i%2,'散步的街坊')
 for(let i=0;i<(compact?3:5);i++)makeHeritageActor(35+i*4,22,0,0,'碼頭工人')
-function animateHeritage(t){heritageActors.forEach((m,i)=>{let a=m.userData,phase=t*.29+i*1.7;let d=2.6*sin(phase);m.position.set(a.x+d,a.y,a.z+.22*cos(phase));m.rotation.y=cos(phase)>0?pi/2:-pi/2;m.walk(t+i,true);m.visible=mode!=='film'&&!watching&&P.distanceTo(m.position)<(wide?120:31)});heritageBoats.forEach((p,i)=>{p.position.y=-.45+.09*sin(t*1.6+i);p.rotation.z=.029*sin(t+i)})}
+function animateHeritage(t,dt=.016){heritageActors.forEach((m,i)=>{let a=m.userData,phase=t*.29+i*1.7;let d=2.6*sin(phase);m.position.set(a.x+d,a.y,a.z+.22*cos(phase));turnActor(m,Math.atan2(2.6*cos(phase),-.22*sin(phase)),dt);m.walk(t+i,true);m.visible=mode!=='film'&&!watching&&P.distanceTo(m.position)<(wide?120:31)});heritageBoats.forEach((p,i)=>{p.position.y=-.45+.09*sin(t*1.6+i);p.rotation.z=.029*sin(t+i)})}
 
 // Small objects reveal the street's daily life when the camera gets close.
 function crate(p,x,z,k=1){let g=group(p,x,0,z);g.scale.setScalar(k);b(g,0xa36f42,0,.34,0,.84,.66,.69);for(let s of [-1,1]){b(g,0x65412b,s*.34,.35,.355,.09,.66,.047);b(g,0x65412b,0,.12+s*.19,.357,.84,.078,.047)}for(let j=-2;j<=2;j++)b(g,0x92623b,j*.16,.69,0,.14,.035,.69);return g}
@@ -1431,20 +1434,21 @@ function move(t,dt){
  }}
  const manualEye=room<0&&eyeMode&&goal<0&&stopAt<0;
  if(manualEye){const turn=Math.max(-1,Math.min(1,x)),forward=Math.max(-1,Math.min(1,-z));eyeTurnSpeed+=(turn*1.9-eyeTurnSpeed)*(1-Math.exp(-9*dt));eyeYaw-=eyeTurnSpeed*dt;const speed=forward*.62;x=-sin(eyeYaw)*speed;z=-cos(eyeYaw)*speed;if(Math.abs(forward)>.08)eyePitch*=Math.exp(-2*dt);}else eyeTurnSpeed=0;
- let r=Math.hypot(x,z);hero.walk(t,r>.02)
+ let r=Math.hypot(x,z),moved=0
  if(r>.02){
- let step=Math.min(r,dt*(room<0?6.5:3.5))/r;hero.rotation.y+=Math.atan2(sin(Math.atan2(x,z)-hero.rotation.y),cos(Math.atan2(x,z)-hero.rotation.y))*Math.min(1,dt*15)
+ let step=Math.min(r,dt*(room<0?6.5:3.5))/r
  let nx=P.x+step*x,nz=P.z+step*z
  if(room<0){
  const oldX=P.x,oldZ=P.z;
  streetMove(nx,nz,z);
- if(room<0){const moved=Math.hypot(P.x-oldX,P.z-oldZ);hero.walk(t,moved>0.002);if(goal>=0||stopAt>=0){stuckTime=moved<dt*.15?stuckTime+dt:0;if(stuckTime>.65){cancelTrip();goal=-1;update();return}}}
+ if(room<0){moved=Math.hypot(P.x-oldX,P.z-oldZ);if(moved>.002)turnActor(hero,Math.atan2(P.x-oldX,P.z-oldZ),dt);if(goal>=0||stopAt>=0){stuckTime=moved<dt*.15?stuckTime+dt:0;if(stuckTime>.65){cancelTrip();goal=-1;update();return}}}
  if(room<0&&eyeMode&&!manualEye){const dx=P.x-oldX,dz=P.z-oldZ; if(Math.hypot(dx,dz)>0.0001){const target=Math.atan2(-dx,-dz);eyeYaw+=Math.atan2(sin(target-eyeYaw),cos(target-eyeYaw))*(1-Math.exp(-4*dt));eyePitch*=Math.exp(-2*dt);}}
  }else{
- P.x=Math.max(-2.63,Math.min(2.63,nx));P.z=Math.max(.84,nz)
+ const oldX=P.x,oldZ=P.z;P.x=Math.max(-2.63,Math.min(2.63,nx));P.z=Math.max(.84,nz);moved=Math.hypot(P.x-oldX,P.z-oldZ);if(moved>.002)turnActor(hero,Math.atan2(P.x-oldX,P.z-oldZ),dt)
  if(P.z>depth[room]+.8){switchPlace(-1);return}
  }
  }
+ hero.walk(t,moved>.002);
  if(mode==='walk'&&room>=0&&!done.includes(room)&&P.distanceTo(hosts[room].position)<1.45)meet(room)
 }
 const album=group(hero,0,.88,.52)
@@ -1531,7 +1535,7 @@ function renderBuddy(t,dt=.016){
  if(mode==='walk'&&room<0){
   const ahead=goal>=0||stopAt>=0;
    // Prefer an open spot, but never stop or shove the player to avoid an overlap.
-   const candidates=[[P.x-1.25,P.z+(ahead?-.78:.72)],[P.x,P.z+.95],[P.x,P.z-.95],[P.x+1.25,P.z],[P.x,P.z]];
+   const candidates=[[P.x-2.15,P.z+(ahead?-.95:.95)],[P.x,P.z+2.35],[P.x,P.z-2.35],[P.x+2.15,P.z],[P.x-1.25,P.z],[P.x,P.z]];
    const [tx,tz]=candidates.find(([x,z])=>canWalk(x,z))||[P.x,P.z];
    const moving=followGuide(guideHuman,tx,tz,dt);
    guideHuman.position.y=altitude(guideHuman.position.z);
@@ -1571,21 +1575,89 @@ button('times','套用',()=>{hour=tween?tween.to:previewHour;returnDay(false)}).
 const scenic=new T.PerspectiveCamera(51,1,.08,160)
 const eyeCam=new T.PerspectiveCamera(68,1,.06,160);let eyeMode=false,eyePolicy=0,eyeYaw=0,eyePitch=0,eyeTurnSpeed=0;
 let eyeCandidate=false,eyeCandidateSince=0;
-// Temporarily hide nearby actors only for the first-person render.
-const eyeActorBounds=new T.Box3(),eyeActorSize=new T.Vector3();
-function renderWithEyeClearance(cam){
- const hidden=[];
- if(cam===eyeCam&&room<0&&eyeMode&&!watching){
-  const actors=[...people,...heritageActors,...vendors,guideHuman,dog,pearlCarrier,dragonHead,...dragonSupport.map(v=>v.bearer),...leaders.map(v=>v.base),...lions.map(v=>v.base),...spiritChildren.map(v=>v.base),...flowerFloats.map(v=>v.base),procession];
-  for(const actor of actors){
-   if(!actor||!actor.isObject3D||!actor.visible)continue;
-   actor.getWorldPosition(eyeActorSize);
-   if(Math.hypot(eyeActorSize.x-cam.position.x,eyeActorSize.z-cam.position.z)>8)continue;
-   eyeActorBounds.setFromObject(actor);
-   if(eyeActorBounds.distanceToPoint(cam.position)<1.15){actor.visible=false;hidden.push(actor)}
+// Render-only ghost layer. Logical positions, paths and gameplay are never modified.
+const sedanVisual=group(procession);
+for(const child of [...procession.children])if(child!==sedanVisual&&!marchers.includes(child))sedanVisual.add(child);
+const ghostRecord=(actor,r,crowd=false)=>({actor,r,crowd,p:new T.Vector3(),alpha:1,bindings:null,faded:false});
+const ghostCrowd=[
+ ...vendors.map(a=>ghostRecord(a,.62,true)),
+ ghostRecord(guideHuman,.65,true),
+ ...people.map(a=>ghostRecord(a,.6,true)),
+ ...heritageActors.map(a=>ghostRecord(a,.6,true))
+];
+const ghostRecords=[...ghostCrowd,ghostRecord(dog,.42),
+ ...leaders.flatMap(v=>[ghostRecord(v.flag,.65),ghostRecord(v.base,1.05)]),
+ ghostRecord(pearlCarrier,.65),...marchers.map(a=>ghostRecord(a,.65)),
+ ...dragonSupport.map(v=>ghostRecord(v.bearer,.58)),...lions.map(v=>ghostRecord(v.base,1.25)),
+ ...spiritChildren.map(v=>ghostRecord(v.base,.65)),...flowerFloats.map(v=>ghostRecord(v.base,1.8)),
+ ghostRecord(sedanVisual,1.45),ghostRecord(dragonHead,.85)
+];
+function ghostRamp(distance,inner,outer){
+ const f=Math.max(0,Math.min(1,(distance-inner)/(outer-inner)));
+ return f*f*(3-2*f);
+}
+function ghostDistance(a,b){
+ return Math.abs(a.y-b.y)>1.35?Infinity:Math.hypot(a.x-b.x,a.z-b.z);
+}
+function ghostBindings(e){
+ if(e.bindings)return e.bindings;
+ const materials=new Map(),meshes=[];
+ const clone=mat=>{
+  if(!materials.has(mat)){
+   const ghost=mat.clone();ghost.transparent=true;ghost.depthWrite=false;
+   materials.set(mat,{ghost,opacity:mat.opacity??1});
   }
+  return materials.get(mat).ghost;
+ };
+ e.actor.traverse(m=>{
+  if(!m.isMesh||!m.material)return;
+  const original=m.material;
+  meshes.push({mesh:m,original,ghost:Array.isArray(original)?original.map(clone):clone(original)});
+ });
+ return e.bindings={materials,meshes};
+}
+function restoreGhost(e){
+ if(e.faded){
+  for(const b of e.bindings.meshes)b.mesh.material=b.original;
+  e.faded=false;
  }
- try{R.render(S,cam)}finally{for(const actor of hidden)actor.visible=true}
+}
+function applyGhost(e,hidden){
+ if(e.alpha<=.015){
+  restoreGhost(e);e.actor.visible=false;hidden.push(e.actor);return;
+ }
+ if(e.alpha>=.995){restoreGhost(e);return;}
+ const b=ghostBindings(e);
+ if(!e.faded){for(const m of b.meshes)m.mesh.material=m.ghost;e.faded=true}
+ for(const {ghost,opacity} of b.materials.values())ghost.opacity=opacity*e.alpha;
+}
+function renderWithGhosts(cam,dt){
+ const active=room<0&&(mode==='walk'||mode==='panel')&&!watching;
+ const hidden=[];
+ try{
+  if(active){
+   for(const e of ghostRecords)if(e.actor.visible)e.actor.getWorldPosition(e.p);
+   for(let i=0;i<ghostRecords.length;i++){
+    const e=ghostRecords[i];
+    if(!e.actor.visible){e.alpha=1;restoreGhost(e);continue;}
+    // The fade is fully complete before the two bodies intersect.
+    const radius=e.r+.72;
+    let target=ghostRamp(ghostDistance(P,e.p),radius,radius+1.05);
+    // In ordinary street crowds the earlier fixed-priority actor stays visible.
+    // This is visual only; no shove, stop, reroute or mutual avoidance.
+    if(e.crowd)for(let j=0;j<i;j++){
+     const a=ghostCrowd[j];if(!a.actor.visible)continue;
+     const gap=e.r+a.r;
+     target=Math.min(target,ghostRamp(ghostDistance(a.p,e.p),gap*.84,gap+.48));
+    }
+    // Fade out immediately as distance closes; ease recovery to prevent flicker.
+    e.alpha=target<e.alpha?target:e.alpha+(target-e.alpha)*(1-Math.exp(-8*Math.max(0,dt)));
+   }
+   // Apply only after all distances are calculated, so hiding cannot change the next actor's decision.
+   for(const e of ghostRecords)if(e.actor.visible)applyGhost(e,hidden);
+  }else for(const e of ghostRecords){e.alpha=1;restoreGhost(e)}
+  R.render(S,cam);
+ }finally{for(const actor of hidden)actor.visible=true}
 }
 function narrowStreet(){let blocked=0;const radius=eyeMode?2.8:2.2;for(let i=0;i<8;i++){let a=i*pi/4;if(!canWalk(P.x+radius*sin(a),P.z+radius*cos(a)))blocked++}return blocked>=(eyeMode?2:3)}
 const eyeBtn=button($('viewControls')?'viewControls':'hud','視角：自動',()=>{eyePolicy=(eyePolicy+1)%3;eyeBtn.textContent=['視角：自動','視角：第一人稱','視角：俯視'][eyePolicy];if(eyePolicy===1){wide=false;streetView=false}});eyeBtn.id='eyeBtn';
@@ -1724,7 +1796,7 @@ function frame(ms){
  if(movieTime>=25)endStory()
  }else frame.was=t
  if(mode=='walk'&&!watching)move(t,dt)
- if(room<0){onStreet(mode==='film'?movieTime:t,paused&&mode==='film'?0:dt);animateHeritage(t)}
+ if(room<0){onStreet(mode==='film'?movieTime:t,paused&&mode==='film'?0:dt);animateHeritage(t,dt)}
  let ratio=innerWidth/innerHeight,home=mode=='intro',mobile=ratio<1,cam=C
  if(room<0){
  let h=home?(mobile?19/ratio:Math.max(15,32/ratio)):wide?Math.max(93,112/ratio):streetView?Math.max(10.2,10.8/ratio):Math.max(13.4,9.9/ratio)
@@ -1769,6 +1841,6 @@ function frame(ms){
  e.hidden=detail||abs(q.x)>.86||abs(q.y)>.7||q.z>1||wide&&mobile
  e.style.left=(1+q.x)*50+'%';e.style.top=(1-q.y)*50+'%'
  })
- if(mode==='film')filmShot(movieTime,ratio);mixSong();cam=timeFX(realStep,t,ratio,cam);if(watching)lookAtParade();renderBuddy(t,dt);renderWithEyeClearance(cam)
+ if(mode==='film')filmShot(movieTime,ratio);mixSong();cam=timeFX(realStep,t,ratio,cam);if(watching)lookAtParade();renderBuddy(t,dt);renderWithGhosts(cam,dt)
 }
 requestAnimationFrame(frame)
