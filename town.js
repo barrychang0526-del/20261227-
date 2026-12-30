@@ -1242,9 +1242,11 @@ const newStops=[
  ['淡水海關碼頭',56,22,'船靠岸後要做什麼？','海關碼頭的石砌岸壁和港務倉庫保存了淡水通商歷史。想像工人搬運貨物、船員停泊補給的景象。','https://www.tshs.ntpc.gov.tw/xmdoc/cont?sid=0l271533004032833587&xsmsid=0l271515544528923536']
 ];for(let [name,x,z,headline,words,url] of newStops)views.push([name,x,z,null,headline,words,url]);
 views.push(['福佑宮媽祖廟',-19,1,null,'從港口走來的媽祖信仰','福佑宮位在淡水老街，主祀媽祖，是地方信仰與河港商業生活的重要見證。看看照片中的屋脊、廟門與燈籠，再親自走入遊戲中的廟殿觀察。','https://tcmb.culture.tw/zh-tw/detail?id=19850819000041&indexCode=BOCH_CountryCulture_11'])
-let discovered=new Set(),pathWalk=[],stopAt=-1
+let discovered=new Set(),pathWalk=[],stopAt=-1,stuckTime=0
 const historyBtn=button($('rightControls')?'rightControls':'hud','古蹟探索 0/'+views.length,showAtlas);historyBtn.id='historyBtn'
 function canWalk(x,z){
+ // Keep the player outside the actual projecting wings of Shih House.
+ if(z<-33.15&&z>-35.5&&Math.abs(x-38)<4.55)return false;
  if(z>=19&&z<=25.35&&x>=23&&x<=60)return true
  if(z<=-32&&z>=-35&&x>=19&&x<=32)return true
  if(x>=29&&x<=61&&z>=-34&&z<=-16)return (z>=-34&&z<=-29)||(z>=-19&&z<=-16)||(x<=33)||(x>=58)
@@ -1277,7 +1279,7 @@ function findTrail(x,z){
  }}
  return []
 }
-function cancelTrip(){stopAt=-1;pathWalk=[]}
+function cancelTrip(){stopAt=-1;pathWalk=[];stuckTime=0}
 function travel(i,temple=false){
  roam();wide=false;streetView=false;angle=.08
  if(temple){goal=i;pathWalk=findTrail(X[i],1)}
@@ -1407,7 +1409,7 @@ function move(t,dt){
  while(pathWalk.length&&Math.hypot(pathWalk[0][0]-P.x,pathWalk[0][1]-P.z)<.055)pathWalk.shift()
  if(pathWalk.length){x=pathWalk[0][0]-P.x;z=pathWalk[0][1]-P.z}
  else if(stopAt>=0){let i=stopAt;if(Math.hypot(views[i][1]-P.x,views[i][2]-P.z)<1.8)story(i);else{cancelTrip();update()}return}
- else z=-1
+ else if(goal>=0&&Math.abs(P.x-X[goal])<1.28&&P.z<1.3)z=-1;else{cancelTrip();goal=-1;update();return}
  }}
  const manualEye=room<0&&eyeMode&&goal<0&&stopAt<0;
  if(manualEye){const turn=Math.max(-1,Math.min(1,x)),forward=Math.max(-1,Math.min(1,-z));eyeTurnSpeed+=(turn*1.9-eyeTurnSpeed)*(1-Math.exp(-9*dt));eyeYaw-=eyeTurnSpeed*dt;const speed=forward*.62;x=-sin(eyeYaw)*speed;z=-cos(eyeYaw)*speed;if(Math.abs(forward)>.08)eyePitch*=Math.exp(-2*dt);}else eyeTurnSpeed=0;
@@ -1418,6 +1420,7 @@ function move(t,dt){
  if(room<0){
  const oldX=P.x,oldZ=P.z;
  streetMove(nx,nz,z);
+ if(room<0){const moved=Math.hypot(P.x-oldX,P.z-oldZ);hero.walk(t,moved>0.002);if(goal>=0||stopAt>=0){stuckTime=moved<dt*.15?stuckTime+dt:0;if(stuckTime>.65){cancelTrip();goal=-1;update();return}}}
  if(room<0&&eyeMode&&!manualEye){const dx=P.x-oldX,dz=P.z-oldZ; if(Math.hypot(dx,dz)>0.0001){const target=Math.atan2(-dx,-dz);eyeYaw+=Math.atan2(sin(target-eyeYaw),cos(target-eyeYaw))*(1-Math.exp(-4*dt));eyePitch*=Math.exp(-2*dt);}}
  }else{
  P.x=Math.max(-2.63,Math.min(2.63,nx));P.z=Math.max(.84,nz)
@@ -1552,6 +1555,7 @@ for(const [i,n] of ['清晨','正午','黃昏','月夜','自動'].entries()){
 button('times','套用',()=>{hour=tween?tween.to:previewHour;returnDay(false)}).className='primary'
 const scenic=new T.PerspectiveCamera(51,1,.08,160)
 const eyeCam=new T.PerspectiveCamera(68,1,.06,160);let eyeMode=false,eyePolicy=0,eyeYaw=0,eyePitch=0,eyeTurnSpeed=0;
+let eyeCandidate=false,eyeCandidateSince=0;
 function narrowStreet(){let blocked=0;const radius=eyeMode?2.8:2.2;for(let i=0;i<8;i++){let a=i*pi/4;if(!canWalk(P.x+radius*sin(a),P.z+radius*cos(a)))blocked++}return blocked>=(eyeMode?2:3)}
 const eyeBtn=button($('viewControls')?'viewControls':'hud','視角：自動',()=>{eyePolicy=(eyePolicy+1)%3;eyeBtn.textContent=['視角：自動','視角：第一人稱','視角：俯視'][eyePolicy];if(eyePolicy===1){wide=false;streetView=false}});eyeBtn.id='eyeBtn';
 const skyDome=new T.Mesh(new T.SphereGeometry(110,40,20),new T.ShaderMaterial({
@@ -1713,8 +1717,12 @@ function frame(ms){
  let look=detail?lookYaw*.5:lookYaw;cam.lookAt(cam.position.x+sin(look)*6,(detail?3.5:2.88)+lookPitch*5,cam.position.z-cos(look)*6)
  hosts[room].walk(t,false)
  }
- const nextEye=room<0&&!home&&!watching&&!showDay&&!wide&&mode!=='film'&&(eyePolicy===1||(eyePolicy===0&&narrowStreet()));
- if(nextEye&&!eyeMode){eyeYaw=pi-hero.rotation.y;eyePitch=0;eyeTurnSpeed=0}eyeMode=nextEye;eyeBtn.hidden=room>=0||watching||showDay;
+ // Auto camera changes only when movement input is released, with a stable dwell time.
+ const wantedEye=room<0&&!home&&!watching&&!showDay&&!wide&&mode!=='film'&&(eyePolicy===1||(eyePolicy===0&&narrowStreet()));
+ const movingInput=Object.values(keys).some(Boolean)||Math.hypot(jx,jy)>.08||goal>=0||stopAt>=0;
+ if(wantedEye!==eyeCandidate){eyeCandidate=wantedEye;eyeCandidateSince=t;}
+ const nextEye=eyePolicy!==0||home||watching||showDay||wide||room>=0||mode==='film'?wantedEye:(!movingInput&&t-eyeCandidateSince>.45?wantedEye:eyeMode);
+ if(nextEye&&!eyeMode){eyeYaw=hero.rotation.y+pi;eyePitch=0;eyeTurnSpeed=0}eyeMode=nextEye;eyeBtn.hidden=room>=0||watching||showDay;
  if(eyeMode){eyeCam.aspect=ratio;eyeCam.fov=mobile?78:68;eyeCam.updateProjectionMatrix();eyeCam.position.set(P.x,P.y+1.65,P.z);eyeCam.lookAt(P.x-sin(eyeYaw)*6,P.y+1.65+Math.tan(eyePitch)*6,P.z-cos(eyeYaw)*6);cam=eyeCam}
  hero.visible=!home&&room<0&&!watching&&!eyeMode;guideHuman.visible=!home&&!watching&&(mode!=='film'||movieTime>=15);cam.updateMatrixWorld();plotStops(cam)
  Array.from($('tags').children).forEach((e,i)=>{
