@@ -1556,6 +1556,22 @@ button('times','套用',()=>{hour=tween?tween.to:previewHour;returnDay(false)}).
 const scenic=new T.PerspectiveCamera(51,1,.08,160)
 const eyeCam=new T.PerspectiveCamera(68,1,.06,160);let eyeMode=false,eyePolicy=0,eyeYaw=0,eyePitch=0,eyeTurnSpeed=0;
 let eyeCandidate=false,eyeCandidateSince=0;
+// Temporarily hide nearby actors only for the first-person render.
+const eyeActorBounds=new T.Box3(),eyeActorSize=new T.Vector3();
+function renderWithEyeClearance(cam){
+ const hidden=[];
+ if(cam===eyeCam&&room<0&&eyeMode&&!watching){
+  const actors=[...people,...heritageActors,...vendors,guideHuman,dog,pearlCarrier,dragonHead,...dragonSupport.map(v=>v.bearer),...leaders.map(v=>v.base),...lions.map(v=>v.base),...spiritChildren.map(v=>v.base),...flowerFloats.map(v=>v.base),procession];
+  for(const actor of actors){
+   if(!actor||!actor.isObject3D||!actor.visible)continue;
+   actor.getWorldPosition(eyeActorSize);
+   if(Math.hypot(eyeActorSize.x-cam.position.x,eyeActorSize.z-cam.position.z)>8)continue;
+   eyeActorBounds.setFromObject(actor);
+   if(eyeActorBounds.distanceToPoint(cam.position)<1.15){actor.visible=false;hidden.push(actor)}
+  }
+ }
+ try{R.render(S,cam)}finally{for(const actor of hidden)actor.visible=true}
+}
 function narrowStreet(){let blocked=0;const radius=eyeMode?2.8:2.2;for(let i=0;i<8;i++){let a=i*pi/4;if(!canWalk(P.x+radius*sin(a),P.z+radius*cos(a)))blocked++}return blocked>=(eyeMode?2:3)}
 const eyeBtn=button($('viewControls')?'viewControls':'hud','視角：自動',()=>{eyePolicy=(eyePolicy+1)%3;eyeBtn.textContent=['視角：自動','視角：第一人稱','視角：俯視'][eyePolicy];if(eyePolicy===1){wide=false;streetView=false}});eyeBtn.id='eyeBtn';
 const skyDome=new T.Mesh(new T.SphereGeometry(110,40,20),new T.ShaderMaterial({
@@ -1730,6 +1746,6 @@ function frame(ms){
  e.hidden=detail||abs(q.x)>.86||abs(q.y)>.7||q.z>1||wide&&mobile
  e.style.left=(1+q.x)*50+'%';e.style.top=(1-q.y)*50+'%'
  })
- if(mode==='film')filmShot(movieTime,ratio);mixSong();cam=timeFX(realStep,t,ratio,cam);if(watching)lookAtParade();R.render(S,cam);renderBuddy(t)
+ if(mode==='film')filmShot(movieTime,ratio);mixSong();cam=timeFX(realStep,t,ratio,cam);if(watching)lookAtParade();renderWithEyeClearance(cam);renderBuddy(t)
 }
 requestAnimationFrame(frame)
