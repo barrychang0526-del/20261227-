@@ -1654,13 +1654,14 @@ button('times','套用',()=>{hour=tween?tween.to:previewHour;returnDay(false)}).
 const scenic=new T.PerspectiveCamera(51,1,.08,160)
 const eyeCam=new T.PerspectiveCamera(68,1,.06,160);let eyeMode=false,eyePolicy=0,eyeYaw=0,eyePitch=0,eyeTurnSpeed=0;
 let eyeCandidate=false,eyeCandidateSince=0;
-// Render-only ghost layer. Logical positions, paths and gameplay are never modified.
+// Contact clearance is render-only: never change opacity, depth-write, paths or positions.
+// A single stable hide flag applies to the entire actor; hair, face and clothes stay fully opaque.
 const sedanVisual=group(procession);
 for(const child of [...procession.children])if(child!==sedanVisual&&!marchers.includes(child))sedanVisual.add(child);
-const ghostRecord=(actor,r,crowd=false)=>({actor,r,crowd,p:new T.Vector3(),alpha:1,bindings:null,faded:false});
+const ghostRecord=(actor,r,crowd=false)=>({actor,r,crowd,p:new T.Vector3(),hidden:false,clearFor:0});
 const ghostCrowd=[
- ...vendors.map(a=>ghostRecord(a,.62,true)),
  ghostRecord(guideHuman,.65,true),
+ ...vendors.map(a=>ghostRecord(a,.62,true)),
  ...people.map(a=>ghostRecord(a,.6,true)),
  ...heritageActors.map(a=>ghostRecord(a,.6,true))
 ];
@@ -1671,46 +1672,11 @@ const ghostRecords=[...ghostCrowd,ghostRecord(dog,.42),
  ...spiritChildren.map(v=>ghostRecord(v.base,.65)),...flowerFloats.map(v=>ghostRecord(v.base,1.8)),
  ghostRecord(sedanVisual,1.45),ghostRecord(dragonHead,.85)
 ];
-function ghostRamp(distance,inner,outer){
- const f=Math.max(0,Math.min(1,(distance-inner)/(outer-inner)));
- return f*f*(3-2*f);
-}
 function ghostDistance(a,b){
  return Math.abs(a.y-b.y)>1.35?Infinity:Math.hypot(a.x-b.x,a.z-b.z);
 }
-function ghostBindings(e){
- if(e.bindings)return e.bindings;
- const materials=new Map(),meshes=[];
- const clone=mat=>{
-  if(!materials.has(mat)){
-   const ghost=mat.clone();ghost.transparent=true;ghost.depthWrite=false;
-   materials.set(mat,{ghost,opacity:mat.opacity??1});
-  }
-  return materials.get(mat).ghost;
- };
- e.actor.traverse(m=>{
-  if(!m.isMesh||!m.material)return;
-  const original=m.material;
-  meshes.push({mesh:m,original,ghost:Array.isArray(original)?original.map(clone):clone(original)});
- });
- return e.bindings={materials,meshes};
-}
-function restoreGhost(e){
- if(e.faded){
-  for(const b of e.bindings.meshes)b.mesh.material=b.original;
-  e.faded=false;
- }
-}
-function applyGhost(e,hidden){
- if(e.alpha<=.015){
-  restoreGhost(e);e.actor.visible=false;hidden.push(e.actor);return;
- }
- if(e.alpha>=.995){restoreGhost(e);return;}
- const b=ghostBindings(e);
- if(!e.faded){for(const m of b.meshes)m.mesh.material=m.ghost;e.faded=true}
- for(const {ghost,opacity} of b.materials.values())ghost.opacity=opacity*e.alpha;
-}
-function renderWithGhosts(cam,dt){
+function resetClearance(e){e.hidden=false;e.clearFor=0}
+function renderWithOpaqueClearance(cam,dt){
  const active=room<0&&(mode==='walk'||mode==='panel')&&!watching;
  const hidden=[];
  try{
@@ -1718,23 +1684,30 @@ function renderWithGhosts(cam,dt){
    for(const e of ghostRecords)if(e.actor.visible)e.actor.getWorldPosition(e.p);
    for(let i=0;i<ghostRecords.length;i++){
     const e=ghostRecords[i];
-    if(!e.actor.visible){e.alpha=1;restoreGhost(e);continue;}
-    // The fade is fully complete before the two bodies intersect.
-    const radius=e.r+.72;
-    let target=ghostRamp(ghostDistance(P,e.p),radius,radius+1.05);
-    // In ordinary street crowds the earlier fixed-priority actor stays visible.
-    // This is visual only; no shove, stop, reroute or mutual avoidance.
+    if(!e.actor.visible){resetClearance(e);continue;}
+    // In a third-person view only true body intersections hide models.
+    // In first person allow a little extra room around the player's eyes.
+    const inner=e.r+(cam===eyeCam?.60:.32),outer=inner+.42;
+    const d=ghostDistance(P,e.p);
+    let contact=d<inner,clear=d>outer;
+    // Prefer the guide when street actors overlap. Ordinary crowds use fixed priority.
+    // A higher-priority actor that is already hidden cannot hide another actor.
     if(e.crowd)for(let j=0;j<i;j++){
-     const a=ghostCrowd[j];if(!a.actor.visible)continue;
-     const gap=e.r+a.r;
-     target=Math.min(target,ghostRamp(ghostDistance(a.p,e.p),gap*.84,gap+.48));
+     const a=ghostCrowd[j];if(!a.actor.visible||a.hidden)continue;
+     const gap=(e.r+a.r)*.72,dist=ghostDistance(a.p,e.p);
+     contact=contact||dist<gap;
+     clear=clear&&dist>gap+.35;
     }
-    // Fade out immediately as distance closes; ease recovery to prevent flicker.
-    e.alpha=target<e.alpha?target:e.alpha+(target-e.alpha)*(1-Math.exp(-8*Math.max(0,dt)));
+    if(contact){e.hidden=true;e.clearFor=0}
+    else if(e.hidden){
+     // Hysteresis and a short clear interval prevent repeated flashing at the boundary.
+     e.clearFor=clear?e.clearFor+Math.max(0,dt):0;
+     if(e.clearFor>=.12)resetClearance(e);
+    }
    }
-   // Apply only after all distances are calculated, so hiding cannot change the next actor's decision.
-   for(const e of ghostRecords)if(e.actor.visible)applyGhost(e,hidden);
-  }else for(const e of ghostRecords){e.alpha=1;restoreGhost(e)}
+   // No transparent material clones. Hide a complete model only while actually intersecting.
+   for(const e of ghostRecords)if(e.actor.visible&&e.hidden){e.actor.visible=false;hidden.push(e.actor)}
+  }else for(const e of ghostRecords)resetClearance(e);
   R.render(S,cam);
  }finally{for(const actor of hidden)actor.visible=true}
 }
@@ -1926,6 +1899,6 @@ function frame(ms){
  e.hidden=detail||abs(q.x)>.86||abs(q.y)>.7||q.z>1||wide&&mobile
  e.style.left=(1+q.x)*50+'%';e.style.top=(1-q.y)*50+'%'
  })
- if(mode==='film')filmShot(movieTime,ratio);mixSong();cam=timeFX(realStep,t,ratio,cam);if(watching)lookAtParade();renderBuddy(t,dt);renderWithGhosts(cam,dt)
+ if(mode==='film')filmShot(movieTime,ratio);mixSong();cam=timeFX(realStep,t,ratio,cam);if(watching)lookAtParade();renderBuddy(t,dt);renderWithOpaqueClearance(cam,dt)
 }
 requestAnimationFrame(frame)
