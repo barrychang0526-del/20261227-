@@ -1356,35 +1356,36 @@ function story(i,visit=true){
 // Local steering: keep actors separated without pushing the player.
 function nearbyWalkers(){return [...people,...heritageActors,guideHuman].filter(a=>a.visible)}
 function walkerClear(x,z,y,actor,r=.99){
- if(actor!==hero&&Math.abs(P.y-y)<1.25&&Math.hypot(x-P.x,z-P.z)<r)return false;
- return nearbyWalkers().every(a=>a===actor||Math.abs(a.position.y-y)>=1.25||Math.hypot(x-a.position.x,z-a.position.z)>=r);
+ const p=actor.position;
+ const safe=(ox,oz)=>{const d=Math.hypot(x-ox,z-oz);return d>=r||d>Math.hypot(p.x-ox,p.z-oz)+.00001};
+ if(actor!==hero&&Math.abs(P.y-y)<1.25&&!safe(P.x,P.z))return false;
+ return nearbyWalkers().every(a=>a===actor||Math.abs(a.position.y-y)>=1.25||safe(a.position.x,a.position.z));
 }
 function steerWalker(actor,tx,tz,dt,speed=2.4){
- const p=actor.position,dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz);
- if(d<.025)return false;
- const a=Math.atan2(dx,dz),step=Math.min(d,speed*dt);
- for(const off of [0,.48,-.48,.95,-.95,1.5,-1.5]){
+ const p=actor.position,u=actor.userData;
+ let dx=tx-p.x,dz=tz-p.z;
+ const near=Math.abs(P.y-p.y)<1.25,px=p.x-P.x,pz=p.z-P.z,pd=Math.hypot(px,pz);
+ if(near&&pd<2.1){
+  if(!u.yieldSide)u.yieldSide=(px>=0?1:-1);
+  const h=pd>.001?pd:1,weight=Math.max(0,2.1-pd)*2.5;
+  dx+=weight*(px/h+u.yieldSide*pz/h*.65);dz+=weight*(pz/h-u.yieldSide*px/h*.65);
+ }else if(!near||pd>2.6)u.yieldSide=0;
+ const d=Math.hypot(dx,dz);if(d<.04)return false;
+ const a=Math.atan2(dx,dz),step=Math.min(d,speed*dt),side=u.yieldSide||1;
+ for(const off of [0,.5*side,1*side,1.5*side,-.5*side,-1*side,Math.PI]){
   const x=p.x+sin(a+off)*step,z=p.z+cos(a+off)*step;
-  if(!canWalk(x,z))continue;
-  if(!walkerClear(x,z,p.y,actor))continue;
+  if(!canWalk(x,z)||!walkerClear(x,z,p.y,actor))continue;
   p.x=x;p.z=z;
   const yaw=Math.atan2(sin(a+off-actor.rotation.y),cos(a+off-actor.rotation.y));
-  actor.rotation.y+=yaw*(1-Math.exp(-8*dt));return true;
+  actor.rotation.y+=yaw*(1-Math.exp(-7*dt));return true;
  }
  return false;
-}
-function playerWalkerClear(x,z){
- return nearbyWalkers().every(a=>{
-  if(Math.abs(a.position.y-P.y)>=1.25)return true;
-  const d=Math.hypot(x-a.position.x,z-a.position.z);
-  return d>=.98||d>Math.hypot(P.x-a.position.x,P.z-a.position.z)+.00001;
- });
 }
 function streetMove(nx,nz,z){
  const steps=Math.max(1,Math.ceil(Math.hypot(nx-P.x,nz-P.z)/.12)),dx=(nx-P.x)/steps,dz=(nz-P.z)/steps;
  for(let i=0;i<steps;i++){
- if(canWalk(P.x+dx,P.z)&&playerWalkerClear(P.x+dx,P.z))P.x+=dx;
- if(canWalk(P.x,P.z+dz)&&playerWalkerClear(P.x,P.z+dz))P.z+=dz;
+ if(canWalk(P.x+dx,P.z))P.x+=dx;
+ if(canWalk(P.x,P.z+dz))P.z+=dz;
  }
  P.y=altitude(P.z)
  let j=X.findIndex(u=>abs(u-P.x)<1.28)
@@ -1750,7 +1751,7 @@ function frame(ms){
  C.left=-h*ratio/2;C.right=-C.left;C.top=h/2;C.bottom=-h/2;C.updateProjectionMatrix()
  C.position.copy(target).add(new T.Vector3(40*sin(a),wide?56:home?26:streetView?15:44+21*Math.min(1,Math.max(0,-P.z/4)),40*cos(a)));C.lookAt(target)
 
- const previousWalkers=people.map(m=>m.position.clone());
+ const previousWalkers=people.map(m=>({position:m.position.clone(),yaw:m.rotation.y}));
  people.forEach((m,i)=>{m.visible=!watching&&(mode!=='film'||movieTime<5||movieTime>=10&&movieTime<15);dog.visible=m.visible;let v=(mode==='film'?movieTime:t)*.27+i*3.31;m.position.set(-20+(i%7)*6.4+sin(v)*2.4,0,(i<7?3.7:22)+1.41*cos(v));m.rotation.y=Math.atan2(4*cos(v),-1.41*sin(v));m.walk(t+i,true)})
  for(let i of [3,5,10,12]){
  const m=people[i],v=t*.25+i
@@ -1759,7 +1760,7 @@ function frame(ms){
  }
 
  if(mode==='walk'&&!watching){
- people.forEach((m,i)=>{const target=m.position.clone();if(!m.userData.steeringReady||Math.abs(previousWalkers[i].y-target.y)>1.25){m.userData.steeringReady=true;return}m.position.copy(previousWalkers[i]);const moving=steerWalker(m,target.x,target.z,dt,1.8);m.walk(t+i,moving);});
+ people.forEach((m,i)=>{const target=m.position.clone();if(!m.userData.steeringReady||Math.abs(previousWalkers[i].position.y-target.y)>1.25){m.userData.steeringReady=true;return}m.position.copy(previousWalkers[i].position);m.rotation.y=previousWalkers[i].yaw;const moving=steerWalker(m,target.x,target.z,dt,1.8);m.walk(t+i,moving);});
  }
  dog.position.copy(people[0].position);dog.position.z+=.8;dog.position.y=abs(sin(t*9))*.06;dog.rotation.y=people[0].rotation.y
  // Never teleport the player to resolve traffic overlap.
