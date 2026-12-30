@@ -121,6 +121,58 @@ function batch(p){
  let m=list[0],set=new T.InstancedMesh(m.geometry,m.material,list.length)
  list.forEach((obj,i)=>{set.setMatrixAt(i,obj.matrixWorld);obj.removeFromParent()});p.add(set)}
 }
+// Divide the fixed town into cullable cells. Compatible surface colours share GPU draw calls.
+function batchTownCells(root){
+ root.updateMatrixWorld(true);
+ const inv=new T.Matrix4().copy(root.matrixWorld).invert(),local=new T.Matrix4();
+ const live=new Set([materials[0xf0371f],materials[0xffed7d],...Array.from({length:4},(_,i)=>materials[0x203738+i])]);
+ const cellSize=16,packs=new Map(),materialPool=new Map();
+ const matrixSize=new T.Vector3(),center=new T.Vector3();
+ const family=m=>{
+  if(!m.isMeshStandardMaterial||m.transparent||m.vertexColors||live.has(m))return null;
+  return [m.type,m.map?.id??0,m.roughness,m.metalness,m.flatShading,m.side,m.emissive.getHex(),m.emissiveIntensity,m.opacity,m.depthWrite,m.depthTest,m.alphaTest,m.normalMap?.id??0,m.aoMap?.id??0].join('/');
+ };
+ root.traverse(obj=>{
+  if(!obj.isMesh||obj.isInstancedMesh||Array.isArray(obj.material)||!obj.visible)return;
+  const geo=obj.geometry,mat=obj.material;
+  if(!geo.boundingSphere)geo.computeBoundingSphere();
+  local.multiplyMatrices(inv,obj.matrixWorld);
+  matrixSize.setFromMatrixScale(local);
+  const radius=geo.boundingSphere.radius*Math.max(matrixSize.x,matrixSize.y,matrixSize.z);
+  if(radius>cellSize*.72||mat.isMeshBasicMaterial&&mat.map)return;
+  center.copy(geo.boundingSphere.center).applyMatrix4(local);
+  const cell=Math.floor(center.x/cellSize)+','+Math.floor(center.z/cellSize);
+  const f=family(mat);
+  const key=[cell,geo.id,f===null?'mat'+mat.id:'family'+f,obj.castShadow,obj.receiveShadow].join('|');
+  if(!packs.has(key))packs.set(key,{geo,mat,f,items:[],cast:obj.castShadow,receive:obj.receiveShadow});
+  packs.get(key).items.push({obj,matrix:local.clone(),color:mat.color?.clone()});
+ });
+ let source=0,batches=0;
+ for(const {geo,mat,f,items,cast,receive} of packs.values()){
+  if(items.length<2)continue;
+  let shared=mat;
+  const isMixedColor=f!==null&&items.some(v=>v.obj.material!==mat);
+  if(isMixedColor){
+   if(!materialPool.has(f)){
+    const m=mat.clone();m.color.setRGB(1,1,1);materialPool.set(f,m);
+   }
+   shared=materialPool.get(f);
+  }
+  const mesh=new T.InstancedMesh(geo,shared,items.length);mesh.castShadow=cast;mesh.receiveShadow=receive;
+  items.forEach(({obj,matrix,color},i)=>{
+   mesh.setMatrixAt(i,matrix);if(isMixedColor)mesh.setColorAt(i,color);
+   obj.removeFromParent();
+  });
+  mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+  mesh.computeBoundingBox();mesh.computeBoundingSphere();
+  root.add(mesh);source+=items.length;batches++;
+ }
+ function prune(p){for(const child of [...p.children])if(child.isGroup){prune(child);if(!child.children.length)child.removeFromParent()}}
+ prune(root);root.updateMatrixWorld(true);
+ root.traverse(obj=>{obj.matrixAutoUpdate=false;obj.matrixWorldAutoUpdate=false});
+ root.userData.staticBatch={source,batches,cellSize};
+ pavedCells.clear();
+}
 const roundGeo=new T.SphereGeometry(.5,14,10),softMats=new Map()
 function oval(p,c,x,y,z,w,h,d){
  if(!softMats.has(c))softMats.set(c,new T.MeshStandardMaterial({color:c,roughness:.79}))
@@ -464,7 +516,7 @@ for(let x of [32,36,53,57]){let p=group(town,x,0,18.8);crate(p,-.6,-.09,.88);cra
 for(let x of [-22,-16,10,16,29,42,48,60]){let z=x>25?-29.15:24.4,y=x>25?5.4:0,p=group(town,x,y,z);b(p,0x76513a,0,.45,0,1.9,.1,.55);for(let s of [-1,1])b(p,0x775d46,s*.65,.23,0,.17,.45,.43);b(p,0x634832,0,.83,-.24,1.94,.15,.08)}
 for(let x of [-20,-14,-4,4,13,21]){let p=group(town,x,0,7.6);cy(p,0x6c7057,0,.2,0,.44,.13);oval(p,0x8b8064,0,.49,0,.53,.65,.53);cy(p,0x776c50,0,.83,0,.37,.12);cy(p,0x463f35,0,.9,0,.33,.045)}
 
-batch(town)
+// V33: static town batching is deferred until all textures are finalized.
 // One shared texture for weathered stone. Every paving tile keeps its original tint.
 const stone=document.createElement('canvas');stone.width=stone.height=256
 const brushStone=stone.getContext('2d')
@@ -1210,14 +1262,29 @@ stick.onlostpointercapture=release
 let drag,dragY,view=R.domElement
 view.onpointerdown=e=>{drag=e.clientX;dragY=e.clientY;view.setPointerCapture(e.pointerId)}
 view.onpointermove=e=>{if(view.hasPointerCapture(e.pointerId)){angle-=(e.clientX-drag)*.007;drag=e.clientX}}
-let hd=true
-const res=button($('viewControls')?'viewControls':'hud','畫質 · 清晰',()=>{hd=!hd;res.textContent=hd?'畫質 · 清晰':'畫質 · 省電';resize()})
+let hd=true,qualityFactor=1,qualityElapsed=0,qualityTime=0,qualityFrames=0,stableWindows=0,pixelScale=0;
+const res=button($('viewControls')?'viewControls':'hud','畫質 · 自動',()=>{hd=!hd;qualityFactor=1;qualityElapsed=qualityTime=qualityFrames=stableWindows=0;res.textContent=hd?'畫質 · 自動':'畫質 · 省電';resize()})
 res.id='resolution'
-function resize(){
- let scale=Math.min(hd?2:1,Math.max(1,devicePixelRatio),Math.sqrt((hd?3200000:1150000)/(innerWidth*innerHeight)))
- R.setPixelRatio(scale);R.setSize(innerWidth,innerHeight)
+function qualityCeiling(){
+ return Math.min(hd?(compact?1.5:2):1,Math.max(1,devicePixelRatio),Math.sqrt((hd?(compact?1800000:3000000):900000)/(innerWidth*innerHeight)));
 }
-onresize=resize;resize()
+function resize(){
+ pixelScale=Math.max(.5,qualityCeiling()*qualityFactor);
+ R.setPixelRatio(pixelScale);R.setSize(innerWidth,innerHeight);
+}
+function adaptResolution(rawDelta){
+ // Ignore the initial load or a background-tab pause. Lower resolution before motion starts stalling.
+ if(!hd||rawDelta<=0||rawDelta>.25)return;
+ qualityElapsed+=rawDelta;qualityTime+=rawDelta;qualityFrames++;
+ if(qualityElapsed<2.4)return;
+ const mean=qualityTime/Math.max(1,qualityFrames),before=qualityFactor;
+ if(mean>.0235){qualityFactor=Math.max(.55,qualityFactor*(mean>.034?.79:.88));stableWindows=0}
+ else if(mean<.0178){if(++stableWindows>=3){qualityFactor=Math.min(1,qualityFactor+.10);stableWindows=0}}
+ else stableWindows=0;
+ qualityElapsed=qualityTime=qualityFrames=0;
+ if(Math.abs(before-qualityFactor)>.035)resize();
+}
+onresize=()=>{qualityElapsed=qualityTime=qualityFrames=stableWindows=0;resize()};resize()
 const P=hero.position,limit=()=>QUESTIONS_PER_TEMPLE*200
 function button(parent,label,fn){
  let e=document.createElement('button');e.textContent=label;e.onclick=fn;$(parent).append(e);return e
@@ -1288,24 +1355,35 @@ function findTrail(x,z){
  }}
  return []
 }
+// A straight street segment is one waypoint, not a stop at every grid square.
+function compressTrail(route){
+ if(route.length<3)return route;
+ const out=[route[0]];
+ for(let i=1;i<route.length-1;i++){
+  const a=route[i-1],b=route[i],c=route[i+1];
+  if(b[0]-a[0]!==c[0]-b[0]||b[1]-a[1]!==c[1]-b[1])out.push(b);
+ }
+ out.push(route[route.length-1]);return out;
+}
 function cancelTrip(){stopAt=-1;pathWalk=[];stuckTime=0}
 function travel(i,temple=false){
  roam();wide=false;streetView=false;angle=.08
- if(temple){goal=i;pathWalk=findTrail(X[i],1)}
- else{stopAt=i;pathWalk=findTrail(views[i][1],views[i][2])}
+ if(temple){goal=i;pathWalk=compressTrail(findTrail(X[i],1))}
+ else{stopAt=i;pathWalk=compressTrail(findTrail(views[i][1],views[i][2]))}
  update()
 }
 const waymarks=views.map((v,i)=>{
  let node=button('hud',v[0],()=>travel(i));node.className='memoryPin';node.hidden=true;return node})
+const hudProject=new T.Vector3();
 function plotStops(cam){
  for(let i=0;i<waymarks.length;i++){
  let node=waymarks[i],v=views[i]
  if(mode!=='walk'||room>=0||watching||stopAt>=0||goal>=0){node.hidden=true;continue}
- const q=new T.Vector3(v[1],altitude(v[2])+1.22,v[2]).project(cam)
+ const q=hudProject.set(v[1],altitude(v[2])+1.22,v[2]).project(cam)
  node.hidden=abs(q.x)>.8||abs(q.y)>.69||(!wide&&Math.hypot(v[1]-P.x,v[2]-P.z)>14)||(wide&&i>=8&&i%2===1)
  if(!node.hidden){
- node.textContent=(discovered.has(i)?'✓ ':'◆ ')+(wide&&innerWidth<700?String(i+1):v[0])
- node.style.left=(q.x+1)*50+'%';node.style.top=(1-q.y)*50+'%'}
+ const label=(discovered.has(i)?'✓ ':'◆ ')+(wide&&innerWidth<700?String(i+1):v[0]);if(node.textContent!==label)node.textContent=label;
+ node.style.left=((q.x+1)*50).toFixed(2)+'%';node.style.top=((1-q.y)*50).toFixed(2)+'%'}
  }}
 
 function showAtlas(){
@@ -1411,7 +1489,7 @@ function update(){
 }
 $('start').onclick=()=>{try{ctx=new (window.AudioContext||window.webkitAudioContext)();startSong()}catch{}$('intro').hidden=true;P.set(-20,0,4);playStory()}
 $('zoom').onclick=()=>{cancelTrip();goal=-1;if(room<0){if(wide){wide=false;streetView=true}else if(streetView){streetView=false}else wide=true}else detail=!detail;lookYaw=lookPitch=0;update()}
-$('book').onclick=()=>panel('<small>阿晴的集印冊</small><h2>老街三廟尋印</h2>福佑宮右方可沿石階登上重建街，點「古蹟探索」可帶路至18站。此圖為教學縮景，非實際地圖。按「日夜」觀看縮時，選擇時段後按「套用」可固定光線。「自動」會讓日夜循環。從兩側巷道繞過市集，走到碼頭再由中央小巷折返。點右上方畫質鍵切換清晰與省電；右上「全景／街景／俯視」可切換三種視角。「視角」可選自動、第一人稱或俯視；自動模式在狹窄巷道切換，第一人稱以前後鍵行走、左右鍵平滑轉向，可同時按鍵邊走邊轉彎，也可拖曳環視。靠近三位街坊即自動抽出兩題；第一題可選玩引船、打鼓或拼蓮花，練習不加扣分。靠近攤販聽叫賣，按「看遶境」切換觀看舞龍、雙獅、神將、神轎、神童與花車，各隊伍都有自己的行進動作。按「回到角色」繼續走動。跟著神轎聽北管風格的嗩吶與鑼鼓。走近隊伍會聽得更清楚。<p>用方向鍵、WASD 或搖桿移動。沿街走到廟前，往門內走。也能直接點廟名。進殿後，按近看觀察神龕，按殿內導覽讀故事。<p>每廟 '+QUESTIONS_PER_TEMPLE+' 題，每題 100 分。集滿三章且達 '+limit()+' 分就通關。走路時按 H 可叫阿晴帶路。答題時按 H 會出現線索，等 12 秒也會自動提示。</p>'+places.map((n,i)=>(done.includes(i)?'✓ ':'○ ')+n+' · '+gods[i]).join('<br>')+review()+'<p><button onclick="roam()">繼續</button> '+(room<0?'<button onclick="playStory()">重看動畫</button> ':'')+restart+'</p>')
+$('book').onclick=()=>panel('<small>阿晴的集印冊</small><h2>老街三廟尋印</h2>福佑宮右方可沿石階登上重建街，點「古蹟探索」可帶路至18站。此圖為教學縮景，非實際地圖。按「日夜」觀看縮時，選擇時段後按「套用」可固定光線。「自動」會讓日夜循環。從兩側巷道繞過市集，走到碼頭再由中央小巷折返。點右上方畫質鍵切換自動流暢畫質與省電；右上「全景／街景／俯視」可切換三種視角。「視角」可選自動、第一人稱或俯視；自動模式在狹窄巷道切換，第一人稱以前後鍵行走、左右鍵平滑轉向，可同時按鍵邊走邊轉彎，也可拖曳環視。靠近三位街坊即自動抽出兩題；第一題可選玩引船、打鼓或拼蓮花，練習不加扣分。靠近攤販聽叫賣，按「看遶境」切換觀看舞龍、雙獅、神將、神轎、神童與花車，各隊伍都有自己的行進動作。按「回到角色」繼續走動。跟著神轎聽北管風格的嗩吶與鑼鼓。走近隊伍會聽得更清楚。<p>用方向鍵、WASD 或搖桿移動。沿街走到廟前，往門內走。也能直接點廟名。進殿後，按近看觀察神龕，按殿內導覽讀故事。<p>每廟 '+QUESTIONS_PER_TEMPLE+' 題，每題 100 分。集滿三章且達 '+limit()+' 分就通關。走路時按 H 可叫阿晴帶路。答題時按 H 會出現線索，等 12 秒也會自動提示。</p>'+places.map((n,i)=>(done.includes(i)?'✓ ':'○ ')+n+' · '+gods[i]).join('<br>')+review()+'<p><button onclick="roam()">繼續</button> '+(room<0?'<button onclick="playStory()">重看動畫</button> ':'')+restart+'</p>')
 function build(){
  done.push(idx);update()
  if(done.length<3){roam();return}
@@ -1436,7 +1514,8 @@ function move(t,dt){
  if(manualEye){const turn=Math.max(-1,Math.min(1,x)),forward=Math.max(-1,Math.min(1,-z));eyeTurnSpeed+=(turn*1.9-eyeTurnSpeed)*(1-Math.exp(-9*dt));eyeYaw-=eyeTurnSpeed*dt;const speed=forward*.62;x=-sin(eyeYaw)*speed;z=-cos(eyeYaw)*speed;if(Math.abs(forward)>.08)eyePitch*=Math.exp(-2*dt);}else eyeTurnSpeed=0;
  let r=Math.hypot(x,z),moved=0
  if(r>.02){
- let step=Math.min(r,dt*(room<0?6.5:3.5))/r
+ const automatic=goal>=0||stopAt>=0;
+ let step=automatic?Math.min(r,dt*(room<0?6.5:3.5))/r:dt*(room<0?6.5:3.5)/Math.max(1,r)
  let nx=P.x+step*x,nz=P.z+step*z
  if(room<0){
  const oldX=P.x,oldZ=P.z;
@@ -1698,10 +1777,10 @@ for(let i=0;i<4;i++){
  let pool=new T.MeshBasicMaterial({map:glowTex,color:0xff9928,transparent:true,blending:T.AdditiveBlending,depthWrite:false})
  glowSets.push({mat,pool})
 }
-const groundDisk=new T.PlaneGeometry(1,1)
+const groundDisk=new T.PlaneGeometry(1,1),lanternGlows=[]
 lampSites.forEach((p,i)=>{
  const {mat,pool}=glowSets[i%4],flare=new T.Sprite(mat);flare.position.copy(p);flare.position.z+=.26;flare.scale.setScalar(2.55);street.add(flare)
- const light=new T.Mesh(groundDisk,pool);light.position.set(p.x,altitude(p.z)+.055,p.z+.53);light.rotation.x=-pi/2;light.scale.setScalar(5.5);street.add(light)
+ const light=new T.Mesh(groundDisk,pool);light.position.set(p.x,altitude(p.z)+.055,p.z+.53);light.rotation.x=-pi/2;light.scale.setScalar(5.5);street.add(light);lanternGlows.push({flare,light,mat,pool})
 })
 R.shadowMap.enabled=false;R.shadowMap.type=T.PCFShadowMap
 sun.castShadow=!compact;sun.shadow.mapSize.set(innerWidth>720?1536:768,innerWidth>720?1536:768)
@@ -1744,13 +1823,14 @@ function timeFX(dt,t,ratio,cam){
  let edge=Math.min(Math.abs(h-18.8),Math.abs(h-5.35));if(edge<.75)uniforms.disc.value.y-=(1-edge/.75)*.56;if(ratio<1){uniforms.disc.value.x*=ratio;uniforms.disc.value.y+=.15;uniforms.disc.value.normalize()}uniforms.night.value=dark
  stars.visible=skyDome.visible=showDay;stars.material.opacity=dark**4*(.84+.16*sin(t*2))
  glowSets.forEach(({mat,pool},i)=>{let n=Math.max(0,Math.min(1,dark*1.7-.19*i));mat.opacity=n*(.57+.063*sin(3*t+i));pool.opacity=n*.56})
+ for(const {flare,light,mat,pool} of lanternGlows){flare.visible=mat.opacity>.012;light.visible=pool.opacity>.012}
  materials[0xf0371f].emissive.setRGB(.23+.79*dark,.104*dark,.01)
  for(let i=0;i<4;i++)if(materials[0x203738+i])materials[0x203738+i].emissive.setHex(0xffac47).multiplyScalar(Math.max(0,dark*1.36-.155*i))
  playerLight.intensity=showDay?0:dark*5;playerLight.position.copy(P);playerLight.position.y=3;playerLight.position.z+=1;warm.intensity=dark*11;warm.position.copy(procession.position);warm.position.y=2.8
  let clock=String(Math.floor(h)).padStart(2,'0')+'：'+String(Math.floor(h%1*60)).padStart(2,'0')
- clockBtn.textContent='日夜　'+clock
+ if(clockBtn.textContent!=='日夜　'+clock)clockBtn.textContent='日夜　'+clock
  if(!showDay)return cam
- $('now').textContent=(autoDay?'縮時播放':'手動選景')+'　'+clock
+ const clockText=(autoDay?'縮時播放':'手動選景')+'　'+clock;if($('now').textContent!==clockText)$('now').textContent=clockText
  let motion=.5+.5*sin(watch*.18-1),mobile=ratio<1
  scenic.aspect=ratio;scenic.fov=mobile?74:55;scenic.updateProjectionMatrix()
  scenic.position.set((ratio<1?.38:1)*(-2+motion*4),3.35+.82*motion,7.55)
@@ -1785,13 +1865,18 @@ function lookAtParade(){
  C.top=h/2;C.bottom=-h/2;C.left=-h*ratio/2;C.right=-C.left;C.updateProjectionMatrix()
 }
 
-let last=0
+batchTownCells(town);
+let last=0,movementClock=0;
 function frame(ms){
  requestAnimationFrame(frame)
- if(document.hidden||(compact&&ms/1000-last<.029))return
- let t=ms/1000,realStep=Math.min(.5,t-last),dt=Math.min(.1,t-last);last=t
+ const now=ms/1000;
+ if(document.hidden){last=now;return;}
+ const elapsed=last?Math.max(0,now-last):1/60;last=now;
+ const realStep=Math.min(.5,elapsed),dt=Math.min(.05,elapsed);
+ movementClock+=dt;const t=movementClock;
+ adaptResolution(elapsed)
  if(mode==='film'){
- if(!paused)movieTime+=Math.min(1,t-(frame.was??t))
+ if(!paused)movieTime+=Math.min(.1,elapsed)
  frame.was=t
  if(movieTime>=25)endStory()
  }else frame.was=t
